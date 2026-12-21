@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -103,7 +102,7 @@ fun TodayScreen(
     val name = current?.first
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(Modifier.background(if (darkMode) PAPER else colorResource(R.color.sky))) { header() }
+        Box(Modifier.background(if (darkMode) PAPER else themeColor(R.color.sky))) { header() }
         PrayerHero(lang, name, next, nextStart, left, duration, name != null && name in done)
         Column(Modifier.padding(horizontal = 18.dp)) {
             if (pd.dayOffset != 0) {
@@ -217,10 +216,10 @@ private fun PrayerHero(
     val urgent = current != null && !done && seconds <= 30 * 60
     val color = if (urgent) RED else GOLD
     Column(Modifier.fillMaxWidth().padding(horizontal = if (dark) 18.dp else 0.dp)
-        .clip(shape).background(colorResource(R.color.sky))) {
+        .clip(shape).background(themeColor(R.color.sky))) {
         Box(Modifier.fillMaxWidth()) {
             Landscape(Modifier.matchParentSize())
-            val sky = colorResource(R.color.sky)
+            val sky = themeColor(R.color.sky)
             val fade = listOf(sky.copy(alpha = if (dark) .35f else .75f), Color.Transparent)
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(if (rtl) fade.reversed() else fade)))
             if (!dark) Box(Modifier.matchParentSize().background(Brush.verticalGradient(

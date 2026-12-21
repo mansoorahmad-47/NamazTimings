@@ -1,6 +1,12 @@
 package io.frontierlabs.namaz
 
+import android.content.Context
+import android.content.res.Configuration
+import android.view.Window
+import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -17,8 +23,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -29,8 +36,13 @@ import androidx.compose.ui.unit.*
 import io.frontierlabs.namaz.core.*
 import java.time.LocalDate
 
-// The same day/night resources are also resolved by the launcher and RemoteViews.
-internal val darkMode @Composable get() = isSystemInDarkTheme()
+private val LocalDarkMode = staticCompositionLocalOf { false }
+internal val LocalPaletteContext = staticCompositionLocalOf<Context> { error("Missing NamazTheme") }
+internal val darkMode @Composable get() = LocalDarkMode.current
+
+@Composable
+internal fun themeColor(@ColorRes id: Int) =
+    Color(ContextCompat.getColor(LocalPaletteContext.current, id))
 internal val rtl @Composable get() = LocalLayoutDirection.current == LayoutDirection.Rtl
 internal val GOLD @Composable get() = MaterialTheme.colorScheme.secondary
 internal val GOLD_DIM @Composable get() = GOLD.copy(alpha = .86f)
@@ -62,21 +74,39 @@ internal val Urdu = family(R.font.noto_sans_arabic)
 internal val displayFont @Composable get() = if (rtl) Urdu else if (darkMode) Sans else Serif
 
 @Composable
-fun NamazTheme(content: @Composable () -> Unit) {
-    val base = if (darkMode) darkColorScheme() else lightColorScheme()
-    val text = colorResource(R.color.w_text)
-    val surface = colorResource(R.color.card)
-    val primary = colorResource(R.color.w_green)
+fun NamazTheme(mode: ThemeMode, window: Window, content: @Composable () -> Unit) {
+    val dark = mode.isDark(isSystemInDarkTheme())
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val palette = remember(context, configuration, dark) {
+        val nightMode = if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        // Keep this override local to colors/artwork; leave the Activity,
+        // launcher and home-screen widget on Android's configuration.
+        context.createConfigurationContext(Configuration(configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMode
+        })
+    }
+    SideEffect {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    fun paletteColor(@ColorRes id: Int) = Color(ContextCompat.getColor(palette, id))
+    val text = paletteColor(R.color.w_text)
+    val surface = paletteColor(R.color.card)
+    val primary = paletteColor(R.color.w_green)
     val colors = base.copy(
-        background = colorResource(R.color.page), onBackground = text,
+        background = paletteColor(R.color.page), onBackground = text,
         surface = surface, onSurface = text, surfaceTint = Color.Transparent,
-        surfaceContainerHigh = surface, surfaceContainerHighest = colorResource(R.color.active),
-        surfaceVariant = colorResource(R.color.active), onSurfaceVariant = colorResource(R.color.w_muted),
-        primary = primary, onPrimary = colorResource(R.color.w_ink),
-        primaryContainer = colorResource(R.color.active), onPrimaryContainer = text,
-        secondary = colorResource(R.color.w_gold), secondaryContainer = colorResource(R.color.active),
-        outline = colorResource(R.color.w_muted), outlineVariant = colorResource(R.color.edge),
-        error = colorResource(R.color.w_red),
+        surfaceContainerHigh = surface, surfaceContainerHighest = paletteColor(R.color.active),
+        surfaceVariant = paletteColor(R.color.active), onSurfaceVariant = paletteColor(R.color.w_muted),
+        primary = primary, onPrimary = paletteColor(R.color.w_ink),
+        primaryContainer = paletteColor(R.color.active), onPrimaryContainer = text,
+        secondary = paletteColor(R.color.w_gold), secondaryContainer = paletteColor(R.color.active),
+        outline = paletteColor(R.color.w_muted), outlineVariant = paletteColor(R.color.edge),
+        error = paletteColor(R.color.w_red),
     )
     val body = TextStyle(fontFamily = Sans, fontSize = 15.sp, letterSpacing = 0.sp)
     MaterialTheme(
@@ -88,7 +118,9 @@ fun NamazTheme(content: @Composable () -> Unit) {
         ),
     ) {
         Surface(Modifier.fillMaxSize(), color = colors.background, contentColor = text) {
-            content()
+            CompositionLocalProvider(LocalDarkMode provides dark, LocalPaletteContext provides palette) {
+                content()
+            }
         }
     }
 }
@@ -139,7 +171,7 @@ internal fun Heading(text: String, modifier: Modifier = Modifier, size: Int = 21
 @Composable
 internal fun Landscape(modifier: Modifier, crop: Boolean = true) {
     Image(
-        painterResource(R.drawable.prayer_scene), contentDescription = null,
+        painterResource(if (darkMode) R.drawable.twilight else R.drawable.dawn), contentDescription = null,
         modifier = modifier.scale(if (rtl) -1f else 1f, 1f),
         contentScale = if (crop) ContentScale.Crop else ContentScale.FillBounds,
         alignment = AbsoluteAlignment.CenterRight,
@@ -183,7 +215,7 @@ internal fun BottomTabs(selected: Int, onSelect: (Int) -> Unit) {
     val s = LocalStr.current
     val icons = listOf(R.drawable.ic_home, R.drawable.ic_calendar, R.drawable.ic_isha, R.drawable.ic_qibla)
     Row(
-        Modifier.fillMaxWidth().background(colorResource(R.color.bar)).navigationBarsPadding()
+        Modifier.fillMaxWidth().background(themeColor(R.color.bar)).navigationBarsPadding()
             .selectableGroup().padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         listOf(s.tabToday, s.tabMonth, s.tabHijri, s.tabQibla).forEachIndexed { i, label ->

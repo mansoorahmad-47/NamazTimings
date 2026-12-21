@@ -2,6 +2,7 @@ package io.frontierlabs.namaz
 
 import android.content.Context
 import android.content.SharedPreferences
+import io.frontierlabs.namaz.core.ThemeMode
 import io.frontierlabs.namaz.core.AsrMethod
 import io.frontierlabs.namaz.core.CalcMethod
 import io.frontierlabs.namaz.core.Cities
@@ -191,43 +192,18 @@ object Prefs {
     fun setWarnMinutes(prefs: SharedPreferences, minutes: Int) =
         prefs.edit().putInt("warnMinutes", minutes).apply()
 
-    // --- the daily check-in -------------------------------------------------
+    fun themeMode(prefs: SharedPreferences): ThemeMode =
+        ThemeMode.fromPreference(prefs.getString("themeMode", null))
 
-    /**
-     * A random number this install made up for itself, so the developer can
-     * count how many phones are still using the app.
-     *
-     * Generated with [java.util.UUID.randomUUID], which means it is derived
-     * from nothing: not the hardware, not the account, not the phone number.
-     * It identifies this installation and nothing else, and reinstalling
-     * produces a new one. Clearing the app's data does too, which is the
-     * point -- there is deliberately no way to tie it back to a person.
-     */
-    fun installId(prefs: SharedPreferences): String {
-        prefs.getString("installId", null)?.let { if (it.isNotBlank()) return it }
-        val fresh = java.util.UUID.randomUUID().toString()
-        prefs.edit().putString("installId", fresh).apply()
-        return fresh
+    fun setThemeMode(prefs: SharedPreferences, mode: ThemeMode) =
+        prefs.edit().putString("themeMode", mode.name).apply()
+
+    // v2.1 stops counting phones and removes any old local counter identity.
+    fun clearLegacyPhoneCount(prefs: SharedPreferences) {
+        val keys = listOf("installId", "lastPingDay", "countMe")
+        if (keys.none(prefs::contains)) return
+        prefs.edit().apply { keys.forEach { remove(it) } }.apply()
     }
-
-    /** Epoch day of the last check-in, or 0 if it has never happened. */
-    fun lastPingDay(prefs: SharedPreferences) = prefs.getLong("lastPingDay", 0L)
-
-    fun setLastPingDay(prefs: SharedPreferences, day: Long) =
-        prefs.edit().putLong("lastPingDay", day).apply()
-
-    /**
-     * Whether to take part in the count. On by default, off in one tap.
-     *
-     * Default-on because a count that most people have opted out of is worse
-     * than no count, and because what travels is a random number and a
-     * version string. It is disclosed on the welcome screen and switchable in
-     * Settings; nothing is hidden.
-     */
-    fun countMe(prefs: SharedPreferences) = prefs.getBoolean("countMe", true)
-
-    fun setCountMe(prefs: SharedPreferences, on: Boolean) =
-        prefs.edit().putBoolean("countMe", on).apply()
 
     // --- update nagging ----------------------------------------------------
 

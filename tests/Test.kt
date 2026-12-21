@@ -855,54 +855,22 @@ fun main() {
         }
     }
 
-    println("\n-- the daily check-in --")
+    println("\n-- theme choices --")
     run {
-        val id = "7f3a91c2-4de8-4a10-9b77-2c5e1f0a8d34"
-
-        check("a fresh install is due", Ping.isDue(0L, 20_352L))
-        check("not due twice in the same day", !Ping.isDue(20_352L, 20_352L))
-        check("due again the next day", Ping.isDue(20_352L, 20_353L))
-        // A phone whose clock was wrong and has since been corrected would
-        // otherwise never ping again until the date caught up.
-        check("a clock set into the future does not lock it out",
-            Ping.isDue(29_000L, 20_353L))
-
-        val u = Ping.url("https://script.google.com/macros/s/abc/exec", id, 4, "1.3")
-        check("builds a URL", u != null, u)
-        check("carries the install id", u!!.contains("id=$id"), u)
-        check("carries both version fields", u.contains("vc=4") && u.contains("v=1.3"), u)
-        check("starts the query with ?", u.contains("exec?id="), u)
-        check("a base that already has a query gets & instead",
-            Ping.url("https://x.example/p?k=1", id, 4, "1.3")!!.contains("?k=1&id="),
-            Ping.url("https://x.example/p?k=1", id, 4, "1.3"))
-
-        // Every one of these must silently produce nothing rather than throw
-        // or, worse, send something unencrypted.
-        check("no URL configured means no ping", Ping.url("", id, 4, "1.3") == null)
-        check("plain http is refused",
-            Ping.url("http://x.example/p", id, 4, "1.3") == null)
-        check("a malformed id is refused",
-            Ping.url("https://x.example/p", "tiny", 4, "1.3") == null)
-        check("an id with a query separator in it is refused",
-            Ping.url("https://x.example/p", "abc&evil=1&x", 4, "1.3") == null)
-
-        check("a UUID is a valid id", Ping.isValidId(id))
-        check("something short is not", !Ping.isValidId("abc"))
-        check("spaces are not", !Ping.isValidId("abcdefgh ijkl"))
-
-        // The version name is the one field a person could put anything into.
-        check("spaces encode as %20, never +", Ping.encode("1.3 beta") == "1.3%20beta",
-            Ping.encode("1.3 beta"))
-        check("separators are escaped",
-            Ping.encode("a&b=c?d") == "a%26b%3Dc%3Fd", Ping.encode("a&b=c?d"))
-        check("safe characters pass through",
-            Ping.encode("Abc-1.3_x~y") == "Abc-1.3_x~y", Ping.encode("Abc-1.3_x~y"))
-        check("non-Latin text survives as UTF-8",
-            Ping.encode("نماز").startsWith("%D9%86"), Ping.encode("نماز"))
-        check("an odd version name cannot break out of the query",
-            Ping.url("https://x.example/p", id, 4, "1.3&admin=1")!!
-                .endsWith("v=1.3%26admin%3D1"),
-            Ping.url("https://x.example/p", id, 4, "1.3&admin=1"))
+        check("fresh install uses default theme", ThemeMode.fromPreference(null) == ThemeMode.SYSTEM)
+        check("unknown theme preference falls back to default", ThemeMode.fromPreference("unknown") == ThemeMode.SYSTEM)
+        ThemeMode.entries.forEach { mode ->
+            check("theme $mode round-trips through preferences", ThemeMode.fromPreference(mode.name) == mode)
+        }
+        check("default follows a light system", !ThemeMode.SYSTEM.isDark(false))
+        check("default follows a dark system", ThemeMode.SYSTEM.isDark(true))
+        check("light overrides a dark system", !ThemeMode.LIGHT.isDark(true))
+        check("dark overrides a light system", ThemeMode.DARK.isDark(false))
+        check("English theme labels are distinct",
+            setOf(Strings.EN.themeDefault, Strings.EN.themeLight, Strings.EN.themeDark).size == 3)
+        check("Urdu has its own theme labels",
+            Strings.UR.themeDefault != Strings.EN.themeDefault &&
+                Strings.UR.themeLight != Strings.EN.themeLight && Strings.UR.themeDark != Strings.EN.themeDark)
     }
 
     println("\n-- alerts: what fires and when --")

@@ -2,14 +2,17 @@ package io.frontierlabs.namaz
 
 import android.Manifest
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +67,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.launch
@@ -79,7 +83,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Notifications.ensureChannels(this)
-        setContent { NamazTheme { AppRoot(Prefs.get(this)) } }
+        val prefs = Prefs.get(this)
+        Prefs.clearLegacyPhoneCount(prefs)
+        setContent {
+            var themeMode by remember { mutableStateOf(Prefs.themeMode(prefs)) }
+            NamazTheme(themeMode, window) {
+                AppRoot(prefs, themeMode) { mode ->
+                    Prefs.setThemeMode(prefs, mode)
+                    themeMode = mode
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -102,7 +116,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AppRoot(prefs: android.content.SharedPreferences) {
+fun AppRoot(
+    prefs: android.content.SharedPreferences,
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
+) {
     val context = LocalContext.current
 
     var city by remember { mutableStateOf(Prefs.city(prefs)) }
@@ -146,10 +164,6 @@ fun AppRoot(prefs: android.content.SharedPreferences) {
         // "where are you?" on a first launch is bewildering.
         if (needsSetup) return@LaunchedEffect
         val decision = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            // Both are once-a-day and both are network, so they share a trip
-            // off the main thread. Stats.pingIfDue does nothing at all unless
-            // counting has been configured and left switched on.
-            runCatching { Stats.pingIfDue(context) }
             UpdateChecker.fetch(context)
         }
         remoteVersion++
@@ -223,7 +237,7 @@ fun AppRoot(prefs: android.content.SharedPreferences) {
             CityHeader(city, lang, today, hijriToday,
                 onCity = { pickingCity = true }, onSettings = { showSettings = true })
         }
-        val top = if (!darkMode && tab == 0) colorResource(R.color.sky) else PAPER
+        val top = if (!darkMode && tab == 0) themeColor(R.color.sky) else PAPER
         Column(Modifier.fillMaxSize().background(top).statusBarsPadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .background(PAPER), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -297,6 +311,8 @@ fun AppRoot(prefs: android.content.SharedPreferences) {
         if (showSettings) {
             SettingsDialog(
                 settings, lang, prefs,
+                themeMode = themeMode,
+                onThemeChange = onThemeChange,
                 onSave = { st, l -> saveSettings(st); saveLang(l); showSettings = false },
                 onDismiss = { showSettings = false },
                 onOpenBackup = { showSettings = false; showBackup = true },
@@ -518,9 +534,9 @@ fun HijriScreen(
             .padding(top = 12.dp),
     ) {
 
-        Box(Modifier.fillMaxWidth().clip(R20).background(colorResource(R.color.sky))) {
+        Box(Modifier.fillMaxWidth().clip(R20).background(themeColor(R.color.sky))) {
             Landscape(Modifier.matchParentSize(), crop = false)
-            val sky = colorResource(R.color.sky)
+            val sky = themeColor(R.color.sky)
             val stops = listOf(sky, sky.copy(alpha = .82f), Color.Transparent)
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(if (rtl) stops.reversed() else stops)))
             Column(Modifier.padding(18.dp, 23.dp).fillMaxWidth(.72f)) {
@@ -1917,7 +1933,7 @@ fun WelcomeDialog(lang: Lang, onDone: (City) -> Unit) {
         return
     }
 
-    val sky = colorResource(R.color.sky)
+    val sky = themeColor(R.color.sky)
     Column(Modifier.fillMaxSize().background(sky).statusBarsPadding().background(PAPER)
         .navigationBarsPadding().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1971,12 +1987,20 @@ fun WelcomeDialog(lang: Lang, onDone: (City) -> Unit) {
 
 @Composable
 private fun BrandIcon(size: Dp) {
-    // Show the actual adaptive icon, including the device mask and night palette.
-    androidx.compose.ui.viewinterop.AndroidView(
-        factory = { context ->
-            android.widget.ImageView(context).apply { setImageResource(R.mipmap.ic_launcher) }
-        }, modifier = Modifier.size(size),
-    )
+    // Adaptive launcher masks crop their layers. Draw the complete artwork
+    // inside our own frame instead, with the active in-app palette.
+    val themedContext = LocalPaletteContext.current
+    val art = remember(themedContext) {
+        listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground).map { id ->
+            requireNotNull(ContextCompat.getDrawable(themedContext, id)).toBitmap().asImageBitmap()
+        }
+    }
+    Box(Modifier.size(size).clip(R12)) {
+        art.forEach { bitmap ->
+            Image(bitmap, contentDescription = null, modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Fit)
+        }
+    }
 }
 
 @Composable
@@ -2105,6 +2129,8 @@ fun SettingsDialog(
     current: Settings,
     currentLang: Lang,
     prefs: android.content.SharedPreferences,
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
     onSave: (Settings, Lang) -> Unit,
     onDismiss: () -> Unit,
     onOpenBackup: () -> Unit,
@@ -2116,7 +2142,6 @@ fun SettingsDialog(
     var lang by remember { mutableStateOf(currentLang) }
     var notifyPrayer by remember { mutableStateOf(Prefs.prayerAlerts(prefs)) }
     var notifyQaza by remember { mutableStateOf(Prefs.qazaAlerts(prefs)) }
-    var countMe by remember { mutableStateOf(Prefs.countMe(prefs)) }
 
     val blocked = !Notifications.allowed(context)
 
@@ -2124,13 +2149,12 @@ fun SettingsDialog(
         Button(onClick = {
             Prefs.setPrayerAlerts(prefs, notifyPrayer)
             Prefs.setQazaAlerts(prefs, notifyQaza)
-            Prefs.setCountMe(prefs, countMe)
             onSave(current.copy(method = method, asr = asr), lang)
             // The switches only take effect once the alarms are redrawn.
             runCatching { Scheduler.armAll(context) }
         }, shape = R16) { Text(S.save) }
     }) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             SectionLabel(S.language, R.drawable.ic_book)
             Row(Modifier.fillMaxWidth().background(CARD, R16).padding(5.dp)) {
                 Lang.entries.forEach { l ->
@@ -2140,6 +2164,31 @@ fun SettingsDialog(
                         contentAlignment = Alignment.Center) {
                         Text(l.label, fontFamily = if (l.rtl) Urdu else Sans,
                             fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onPrimary else INK)
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            SectionLabel(S.appearance)
+            Panel(Modifier.fillMaxWidth().selectableGroup()) {
+                ThemeMode.entries.forEachIndexed { index, mode ->
+                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = FAINT)
+                    val label = when (mode) {
+                        ThemeMode.SYSTEM -> S.themeDefault
+                        ThemeMode.LIGHT -> S.themeLight
+                        ThemeMode.DARK -> S.themeDark
+                    }
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .selectable(themeMode == mode, role = Role.RadioButton) { onThemeChange(mode) }
+                            .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RadioButton(selected = themeMode == mode, onClick = null)
+                        Column(Modifier.weight(1f)) {
+                            Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            if (mode == ThemeMode.SYSTEM) Text(S.themeDefaultHelp, fontSize = 12.sp, color = MUTED)
+                        }
                     }
                 }
             }
@@ -2164,12 +2213,6 @@ fun SettingsDialog(
                 Spacer(Modifier.height(4.dp))
                 Text(S.exactAlarmsNote, fontSize = 12.sp, color = MUTED)
 
-                // Hidden entirely when counting was never set up, rather than
-                // offering a switch that does nothing.
-                if (Stats.configured()) {
-                    Spacer(Modifier.height(14.dp))
-                    SwitchRow(S.countMe, S.countMeHelp, countMe) { countMe = it }
-                }
             }
             Spacer(Modifier.height(18.dp))
             SectionLabel(S.calculation, R.drawable.ic_zuhr)
@@ -2222,9 +2265,13 @@ fun SettingsDialog(
                 }
             }
             Spacer(Modifier.height(30.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BrandIcon(42.dp)
-                Text(S.appName, Modifier.padding(horizontal = 12.dp), fontWeight = FontWeight.SemiBold)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                BrandIcon(48.dp)
+                Text(S.appName, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(28.dp))
         }

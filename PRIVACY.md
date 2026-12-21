@@ -1,9 +1,9 @@
 # Privacy policy — Namaz Timings
 
-*Last updated: 29 September 2026*
+*Last updated: 22 December 2026*
 
 Namaz Timings is a prayer times app for Android. It has no accounts of its
-own, no advertising and no analytics company, and no server that holds your
+own, no advertising or usage tracking, and no server that holds your
 data.
 
 ## What stays on your phone
@@ -16,9 +16,6 @@ phone. Prayer times are calculated on the phone and never need the internet.
 - **Update check.** Once a day, and when you open the app, it downloads one
   small public file from GitHub that says what the latest version is, and,
   if there is one, the new version of the app. Nothing about you is sent.
-- **Usage count, if switched on.** A random number the app made up on first
-  run, plus the app's version. No name, location, prayer data or device
-  details. It can be turned off in Settings.
 - **Optional Google Drive backup — only if you sign in.** If you choose
   *Settings → Streak backup → Sign in with Google*, the prayers you have
   marked are copied to a hidden app folder in **your own** Google Drive

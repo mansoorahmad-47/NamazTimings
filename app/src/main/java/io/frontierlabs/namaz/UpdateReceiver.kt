@@ -32,13 +32,6 @@ class UpdateReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Thread {
             try {
-                // The check-in rides along here rather than waking the phone a
-                // second time. It sits above the notification guards on
-                // purpose: someone who has denied notifications still has the
-                // app installed, and leaving them out would quietly understate
-                // the count.
-                runCatching { Stats.pingIfDue(context) }
-
                 // The fetch runs even with notifications off: it also brings
                 // down the remote settings, and a silent self-update needs no
                 // notification at all.

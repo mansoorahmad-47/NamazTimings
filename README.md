@@ -74,7 +74,7 @@ bar shows how much of the window has elapsed. The countdown turns red during
 the last half hour if the prayer is still unmarked. The strip below shows the
 next time, and the timetable lists the azan and qaza times for all five prayers.
 
-The app follows your phone’s appearance setting. First Light features a
+The default theme follows your phone. In Settings > Appearance, choose Light mode or Dark mode instead. First Light features a
 sunlit Faisal Mosque in cream and jade. Blue Hour pairs a twilight mosque
 with deep teal and gold. Both use the same arch-and-sun app icon.
 
@@ -226,51 +226,8 @@ server but Google's. It is off unless you turn it on, and "Turn off and delete
 the backup" removes it again. The app also shows whether Android's own Google
 backup is on for your phone, where the phone allows it to check.
 
-Two small things do leave the phone, both once a day, and both are listed here
-rather than buried:
-
-- **A check for a newer version.** The app downloads one small file that says
-  what the latest version number is. It sends nothing while doing so.
-- **A count, if the person who built your copy has switched it on.** The app
-  sends a random number it made up for itself on first run, plus the app's
-  version — nothing else. No name, no location, no city, no prayer times, no
-  device details. It exists so the developer knows roughly how many phones
-  still use the app, and it can be turned off in Settings. If the copy you
-  have was built without a counter configured, this never happens at all and
-  the switch is not even shown.
-
----
-
-## Counting how many phones use it
-
-Off by default, and entirely optional. Nothing is sent until you set it up.
-
-Android cannot tell you how many phones have an app installed, and no app can
-detect its own uninstall — nothing runs after the app is removed. So the two
-numbers you can honestly have are **how many phones checked in during the last
-day**, which is the real "people are using it" figure, and **how many checked
-in during the last 30 days**, which is the nearest thing to "still installed".
-
-Setting it up takes about five minutes and costs nothing:
-
-1. Make a new Google Sheet.
-2. **Extensions → Apps Script**, delete what is there, paste in the contents
-   of [`tools/stats.gs`](tools/stats.gs), and save.
-3. **Deploy → New deployment → Web app**, with *Execute as: Me* and *Who has
-   access: Anyone*. Google will ask you to authorise it once.
-4. Copy the `https://script.google.com/macros/s/.../exec` address it gives
-   you, and paste it into `Stats.kt` as the value of `URL`.
-5. Build and send out the new version.
-
-Each phone then sends one request a day. The sheet keeps one row per phone,
-with the first and last time it was seen. The formulas in
-[`tools/stats-formulas.txt`](tools/stats-formulas.txt) turn those rows into
-the numbers.
-
-What travels is a random number generated on the phone with no connection to
-the hardware, the account or the SIM, plus the app's version. Nothing else.
-Reinstalling makes a new random number, which is exactly the intent: there is
-no way to tie it back to a person.
+The app does not send usage counts or install identifiers. Its public GitHub
+update feed supplies the latest version and optional announcements.
 
 ---
 
@@ -354,12 +311,10 @@ app/src/main/java/io/frontierlabs/namaz/
   core/Strings.kt       English and Urdu text, city, month and weekday names
   core/Alerts.kt        which notification fires when, and when to stay quiet
   core/Hijri.kt         Islamic calendar conversion, month shape and occasions
-  core/Ping.kt          the daily check-in URL, and when one is due
   core/UpdateCheck.kt   update JSON parsing and the prompt decision
   MainActivity.kt       Compose UI: today, monthly chart, calendar, settings
   Prefs.kt              the stored keys, shared by the UI and the receivers
   LocationFinder.kt     coarse location to nearest city, with a timeout
-  Stats.kt              sends the check-in, if one is configured at all
   NamazWidget.kt        the home-screen widget, and how it stays current
   Notifications.kt      channels and the notifications themselves
   Scheduler.kt          turns Alerts decisions into AlarmManager alarms
