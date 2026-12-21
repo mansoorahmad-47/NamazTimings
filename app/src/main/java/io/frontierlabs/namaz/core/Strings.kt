@@ -52,6 +52,7 @@ data class Str(
     val beginsIn: String,
     val markedAsPrayed: String,
     val markPrayed: String,
+    val prayerTimes: String,
     val prayer: String,
     val azan: String,
     val qazaAt: String,
@@ -256,13 +257,14 @@ object Strings {
         started = "started",
         becomesQazaAt = "BECOMES QAZA AT",
         left = "left",
-        upNext = "UP NEXT",
+        upNext = "Up next",
         beginsIn = "begins in",
         markedAsPrayed = "Marked as prayed",
         markPrayed = "Mark as prayed",
+        prayerTimes = "Prayer times",
         prayer = "PRAYER",
         azan = "AZAN",
-        qazaAt = "QAZA AT",
+        qazaAt = "QAZA",
         qazaOwed = "qaza — owed",
         tapToMark = "Tap a prayer to mark it prayed. Tap again to undo. " +
             "Unmarked prayers turn red once their time has passed.",
@@ -287,9 +289,7 @@ object Strings {
         noStreakYet = "No streak yet — today can start one.",
 
         welcomeTitle = "Where are you praying?",
-        welcomeBody = "Prayer times change from city to city. Peshawar's Maghrib " +
-            "is about eleven minutes after Lahore's, so picking the right place " +
-            "matters more than it sounds.",
+        welcomeBody = "Choose your city in Pakistan for local prayer times, reminders and the Qibla direction.",
         useMyLocation = "Use my location",
         chooseMyCity = "Choose my city",
         finding = "Finding your location\u2026",
@@ -311,7 +311,7 @@ object Strings {
             "Committee announces the month when the crescent is actually seen, " +
             "which can be a day or two from this. Follow the announcement and " +
             "set the adjustment to match.",
-        comingUp = "COMING UP",
+        comingUp = "Coming up",
         todayIs = "Today",
         tomorrow = "Tomorrow",
         inDays = "in",
@@ -492,9 +492,10 @@ object Strings {
         beginsIn = "شروع ہونے میں",
         markedAsPrayed = "ادا شدہ نشان زد",
         markPrayed = "ادا شدہ نشان لگائیں",
+        prayerTimes = "نماز کے اوقات",
         prayer = "نماز",
         azan = "اذان",
-        qazaAt = "قضا وقت",
+        qazaAt = "قضا",
         qazaOwed = "قضا — واجب الادا",
         tapToMark = "نماز ادا کرنے کے بعد اس پر دبائیں۔ واپس لینے کے لیے دوبارہ دبائیں۔ " +
             "وقت گزرنے کے بعد غیر نشان زد نمازیں سرخ ہو جاتی ہیں۔",
@@ -518,8 +519,7 @@ object Strings {
         noStreakYet = "ابھی کوئی تسلسل نہیں — آج سے شروع کریں۔",
 
         welcomeTitle = "آپ کہاں نماز ادا کرتے ہیں؟",
-        welcomeBody = "نماز کے اوقات ہر شہر میں مختلف ہوتے ہیں۔ پشاور کی مغرب " +
-            "لاہور سے تقریباً گیارہ منٹ بعد ہوتی ہے، اس لیے درست شہر کا انتخاب اہم ہے۔",
+        welcomeBody = "نماز کے اوقات، یاد دہانی اور قبلہ کی سمت کے لیے پاکستان میں اپنا شہر منتخب کریں۔",
         useMyLocation = "میری لوکیشن استعمال کریں",
         chooseMyCity = "میں خود شہر منتخب کروں گا",
         finding = "آپ کی لوکیشن تلاش کی جا رہی ہے\u2026",
@@ -693,7 +693,7 @@ object Strings {
         s.fajr, s.zuhr, s.asr, s.maghrib, s.isha, s.sunrise, s.tahajjud,
         s.ishraq, s.chasht, s.sehriStarts, s.sehriEnds, s.iftar, s.avoidPrayer,
         s.currentPrayer, s.noPrayerDue, s.started, s.becomesQazaAt, s.left,
-        s.upNext, s.beginsIn, s.markedAsPrayed, s.markPrayed, s.prayer, s.azan, s.qazaAt,
+        s.upNext, s.beginsIn, s.markedAsPrayed, s.markPrayed, s.prayerTimes, s.prayer, s.azan, s.qazaAt,
         s.qazaOwed, s.tapToMark, s.alsoToday,
         s.streak, s.day, s.days, s.ofFiveToday, s.allFivePrayed,
         s.completeAllFive, s.pastDays, s.pastDaysHelp, s.today,

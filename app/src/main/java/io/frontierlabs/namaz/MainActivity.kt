@@ -1,6 +1,19 @@
 package io.frontierlabs.namaz
 
 import android.Manifest
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -37,9 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -52,7 +63,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.TextStyle
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -67,6 +77,7 @@ val LocalStr = staticCompositionLocalOf { Strings.EN }
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         Notifications.ensureChannels(this)
         setContent { NamazTheme { AppRoot(Prefs.get(this)) } }
     }
@@ -90,89 +101,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// --- palette ---------------------------------------------------------------
-
-private val GOLD = Color(0xFFD9B45B)
-private val GOLD_DIM = Color(0xFF8C7433)
-private val GREEN = Color(0xFF4EC27F)
-private val MUTED = Color(0xFF9AA3AF)
-private val FAINT = Color(0x1AFFFFFF)
-private val FAINT2 = Color(0x40FFFFFF)
-private val RED = Color(0xFFE05555)
-private val AMBER = Color(0xFFE8853F)
-
-private val BG_TOP = Color(0xFF0B0F16)
-private val BG_BOTTOM = Color(0xFF13161D)
-private val CARD = Color(0xFF181C25)
-private val STROKE = Color(0x14FFFFFF)
-
-private val R20 = RoundedCornerShape(20.dp)
-private val R16 = RoundedCornerShape(16.dp)
-private val R12 = RoundedCornerShape(12.dp)
-
-@Composable
-fun NamazTheme(content: @Composable () -> Unit) {
-    // The Surface is not decoration. Without one, Compose has no background to
-    // derive a content colour from, so Text with no explicit colour falls back
-    // to black -- which is why the month table was unreadable. The Surface
-    // paints the base and sets the matching light text colour for everything
-    // inside it; the gradient on top is only there to stop a large dark screen
-    // looking flat.
-    MaterialTheme(colorScheme = darkColorScheme(background = BG_TOP, surface = CARD)) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(BG_TOP, BG_BOTTOM))),
-            ) { content() }
-        }
-    }
-}
-
-/**
- * The one card shape used everywhere.
- *
- * A hairline border rather than a shadow: on a dark gradient an elevation
- * shadow is invisible, so the only thing separating a card from the page is
- * its edge.
- */
-@Composable
-private fun Panel(
-    modifier: Modifier = Modifier,
-    fill: Color = CARD,
-    stroke: Color = STROKE,
-    shape: androidx.compose.ui.graphics.Shape = R20,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier
-            .clip(shape)
-            .background(fill)
-            .border(BorderStroke(1.dp, stroke), shape),
-        content = content,
-    )
-}
-
-@Composable
-private fun GradientPanel(
-    modifier: Modifier = Modifier,
-    colors: List<Color>,
-    stroke: Color,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier
-            .clip(R20)
-            .background(Brush.verticalGradient(colors))
-            .border(BorderStroke(1.dp, stroke), R20),
-        content = content,
-    )
-}
-
 @Composable
 fun AppRoot(prefs: android.content.SharedPreferences) {
     val context = LocalContext.current
@@ -180,9 +108,9 @@ fun AppRoot(prefs: android.content.SharedPreferences) {
     var city by remember { mutableStateOf(Prefs.city(prefs)) }
     var settings by remember { mutableStateOf(Prefs.settings(prefs)) }
     var lang by remember { mutableStateOf(Prefs.lang(prefs)) }
-    var tab by remember { mutableIntStateOf(0) }
-    var pickingCity by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var pickingCity by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var update by remember { mutableStateOf<UpdateDecision?>(null) }
     // Asked once, on the very first launch, and never again -- see
     // Prefs.setupDone, which also treats an already-chosen city as "asked".
@@ -281,125 +209,82 @@ fun AppRoot(prefs: android.content.SharedPreferences) {
             DriveBackup.androidBackupOn(context) != true &&
             Backup.markedDays(Prefs.allDone(prefs)) >= 3
     }
-    var shownMonth by remember { mutableIntStateOf(today.monthValue) }
-    var shownYear by remember { mutableIntStateOf(today.year) }
+    var shownMonth by rememberSaveable { mutableIntStateOf(today.monthValue) }
+    var shownYear by rememberSaveable { mutableIntStateOf(today.year) }
 
-    CompositionLocalProvider(
-        LocalStr provides Strings.of(lang),
-        LocalLayoutDirection provides
-            if (lang.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
-    ) {
+    Language(lang) {
         val S = LocalStr.current
-
-        Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().padding(20.dp, 22.dp, 16.dp, 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f).clickable { pickingCity = true }) {
-                    Text(
-                        S.appName, fontSize = 11.sp, color = GOLD_DIM,
-                        fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            Strings.cityName(lang, city.name), fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.width(7.dp))
-                        Box(
-                            Modifier
-                                .clip(CircleShape)
-                                .background(Color(0x22D9B45B))
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
-                        ) { Text("▾", fontSize = 11.sp, color = GOLD) }
-                    }
-                    Text(
-                        "${Strings.provinceName(lang, city.province)}  ·  ${S.tapToChange}",
-                        fontSize = 11.sp, color = MUTED,
-                    )
-                    // The Islamic date belongs in the header, not buried in a
-                    // tab: it is the thing people want to glance at.
-                    Text(
-                        hijriToday.let {
-                            "${it.day} ${Strings.hijriMonth(lang, it.month)} ${it.year}"
-                        },
-                        fontSize = 11.sp, color = GOLD_DIM,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                TextButton(onClick = { showSettings = true }) {
-                    Text(S.settings, color = GOLD, fontSize = 13.sp)
-                }
-            }
-
-            PillTabs(
-                selected = tab,
-                labels = listOf(S.tabToday, S.tabMonth, S.tabHijri, S.tabQibla),
-                onSelect = { tab = it },
-            )
-
-            // The banner from update.json, e.g. "Eid is on Friday".
-            announcement?.let { text ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 10.dp)
-                        .clip(R16)
-                        .background(Color(0x22D9B45B))
-                        .border(BorderStroke(1.dp, Color(0x33D9B45B)), R16)
-                        .padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(text, Modifier.weight(1f), fontSize = 13.sp, color = GOLD)
-                    TextButton(onClick = {
-                        Prefs.closeAnnouncement(prefs)
-                        announcementClosed++
-                    }) { Text("✕", color = MUTED, fontSize = 14.sp) }
-                }
-            }
-
-            if (showNudge) {
-                BackupNudge(
-                    onOpen = { showBackup = true },
-                    onNotNow = {
-                        // A month, not forever: "not now" is not "never".
-                        Prefs.hideBackupNudge(
-                            prefs, System.currentTimeMillis() + 30L * 86_400_000L)
-                        nudgeTick++
-                    },
-                )
-            }
-
-            when (tab) {
-                0 -> TodayScreen(city, settings, prefs, lang, dataVersion)
-                1 -> MonthScreen(
-                    city, settings, shownYear, shownMonth, lang,
-                    isCurrentMonth = shownMonth == today.monthValue && shownYear == today.year,
-                    todayDay = today.dayOfMonth,
-                    onMonth = { shownMonth = it },
-                    onYear = { shownYear = it },
-                )
-                2 -> HijriScreen(
-                    today = today,
-                    lang = lang,
-                    adjust = hijriAdjust,
-                    onAdjust = {
-                        hijriAdjust = it
-                        Prefs.setHijriAdjust(prefs, it)
-                    },
-                )
-                else -> QiblaScreen(city, lang)
-            }
+        if (needsSetup) {
+            WelcomeDialog(lang) { c -> saveCity(c); needsSetup = false }
+            return@Language
         }
 
-        if (needsSetup) {
-            WelcomeDialog(
-                lang = lang,
-                onDone = { c -> saveCity(c); needsSetup = false },
-            )
+        val header: @Composable () -> Unit = {
+            CityHeader(city, lang, today, hijriToday,
+                onCity = { pickingCity = true }, onSettings = { showSettings = true })
+        }
+        val top = if (!darkMode && tab == 0) colorResource(R.color.sky) else PAPER
+        Column(Modifier.fillMaxSize().background(top).statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .background(PAPER), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth()) {
+                // The banner from update.json, e.g. "Eid is on Friday".
+                announcement?.let { text ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 10.dp)
+                            .clip(R16)
+                            .background(GOLD.copy(alpha = .12f))
+                            .border(BorderStroke(1.dp, GOLD.copy(alpha = .2f)), R16)
+                            .padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(text, Modifier.weight(1f), fontSize = 13.sp, color = GOLD)
+                        TextButton(onClick = {
+                            Prefs.closeAnnouncement(prefs)
+                            announcementClosed++
+                        }) { Text("✕", color = MUTED, fontSize = 14.sp) }
+                    }
+                }
+
+                if (showNudge) {
+                    BackupNudge(
+                        onOpen = { showBackup = true },
+                        onNotNow = {
+                            // A month, not forever: "not now" is not "never".
+                            Prefs.hideBackupNudge(
+                                prefs, System.currentTimeMillis() + 30L * 86_400_000L)
+                            nudgeTick++
+                        },
+                    )
+                }
+
+                if (tab == 1 || tab == 3) header()
+                when (tab) {
+                    0 -> TodayScreen(city, settings, prefs, lang, dataVersion, header)
+                    1 -> MonthScreen(
+                        city, settings, shownYear, shownMonth, lang,
+                        isCurrentMonth = shownMonth == today.monthValue && shownYear == today.year,
+                        todayDay = today.dayOfMonth,
+                        onMonth = { shownMonth = it },
+                        onYear = { shownYear = it },
+                    )
+                    2 -> HijriScreen(
+                        today = today,
+                        lang = lang,
+                        adjust = hijriAdjust,
+                        onAdjust = {
+                            hijriAdjust = it
+                            Prefs.setHijriAdjust(prefs, it)
+                        },
+                    )
+                    else -> QiblaScreen(city, lang)
+                }
+            }
+            HorizontalDivider(color = FAINT)
+            BottomTabs(tab) { tab = it }
         }
 
         if (pickingCity) {
@@ -434,44 +319,6 @@ fun AppRoot(prefs: android.content.SharedPreferences) {
     }
 }
 
-/**
- * A segmented control instead of a Material TabRow.
- *
- * The underline indicator sat oddly against the cards, and this also mirrors
- * cleanly in Urdu without the indicator animating to the wrong side.
- */
-@Composable
-private fun PillTabs(selected: Int, labels: List<String>, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(R16)
-            .background(Color(0x14FFFFFF))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        labels.forEachIndexed { i, label ->
-            val on = i == selected
-            Box(
-                Modifier
-                    .weight(1f)
-                    .clip(R12)
-                    .background(if (on) GOLD else Color.Transparent)
-                    .clickable { onSelect(i) }
-                    .padding(vertical = 9.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    fontSize = 13.sp,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                    color = if (on) Color(0xFF14161C) else MUTED,
-                )
-            }
-        }
-    }
-}
 
 /**
  * The time in Pakistan, moving on by itself at every [stepMillis] boundary.
@@ -503,558 +350,6 @@ fun rememberTicker(stepMillis: Long): LocalDateTime {
     return now
 }
 
-/** "1h 05m 09s", or "5m 09s" under an hour. */
-private fun countdownText(totalSeconds: Int): String {
-    val t = totalSeconds.coerceAtLeast(0)
-    val h = t / 3600
-    val m = t % 3600 / 60
-    val s = t % 60
-    return if (h > 0) "${h}h ${"%02d".format(m)}m ${"%02d".format(s)}s"
-    else "${m}m ${"%02d".format(s)}s"
-}
-
-/** Digits of equal width, so a ticking countdown does not jiggle. */
-private val TABULAR = TextStyle(fontFeatureSettings = "tnum")
-
-@Composable
-fun TodayScreen(
-    city: City,
-    settings: Settings,
-    prefs: android.content.SharedPreferences,
-    lang: Lang,
-    dataVersion: Int = 0,
-) {
-    val S = LocalStr.current
-
-    // Ticks every second so the countdown visibly runs. The date is part of
-    // the tick, not remembered once: leave the app open overnight and it has
-    // to move on by itself.
-    val now = rememberTicker(1_000)
-
-    val calendarDate = now.toLocalDate()
-    val nowMinutes = now.hour * 60 + now.minute
-    val nowClock = Clock(nowMinutes)
-
-    // The screen follows the PRAYER day, which runs Fajr to Fajr. Between
-    // midnight and Fajr that is still yesterday: the Isha being offered is
-    // yesterday's, the four already prayed are yesterday's, and showing a
-    // fresh empty day at 00:00 would wipe all of that from view and put a
-    // completed day on record as incomplete.
-    val todayFajr = remember(city, settings, calendarDate) {
-        PrayerTimes.forDate(
-            calendarDate.year, calendarDate.monthValue, calendarDate.dayOfMonth,
-            city, settings,
-        ).fajr
-    }
-    val pd = Tracker.prayerDay(nowMinutes, todayFajr.minutes)
-    val day = calendarDate.plusDays(pd.dayOffset.toLong())
-    val t = remember(city, settings, day) {
-        PrayerTimes.forDate(day.year, day.monthValue, day.dayOfMonth, city, settings)
-    }
-
-    var done by remember(day, dataVersion) {
-        mutableStateOf(Prefs.readDone(prefs, day.year, day.monthValue, day.dayOfMonth))
-    }
-    val context = LocalContext.current
-    fun toggle(name: String) {
-        done = if (done.contains(name)) done - name else done + name
-        Prefs.writeDone(prefs, day.year, day.monthValue, day.dayOfMonth, done)
-        // The widget shows the same tick and the same count.
-        runCatching { NamazWidget.refresh(context) }
-    }
-
-    var showHistory by remember { mutableStateOf(false) }
-    var historyVersion by remember { mutableIntStateOf(0) }
-
-    val streak = remember(done, historyVersion, day) {
-        streakSummary(day.year, day.monthValue, day.dayOfMonth) { y, m, d ->
-            val set = if (y == day.year && m == day.monthValue && d == day.dayOfMonth)
-                done else Prefs.readDone(prefs, y, m, d)
-            Tracker.isDayComplete(set)
-        }
-    }
-
-    val current = Tracker.currentPrayer(pd.dayMinutes, t)
-    val (_, next, _) = PrayerTimes.nextPrayer(nowClock, t)
-    val statuses = Tracker.dayStatuses(pd.dayMinutes, t, done)
-
-    // Once Isha has begun, the next Fajr is tomorrow morning's, which is the
-    // one DayTimes already carries -- not the Fajr at the top of this card.
-    val nextStart =
-        if (next == "Fajr" && pd.dayMinutes >= t.isha.minutes) t.nextFajr
-        else t.list().firstOrNull { it.first == next }?.second
-    val minsToNext = nextStart?.let { Tracker.minutesUntil(nowClock, it) } ?: 0
-
-    Column(
-        Modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 12.dp),
-    ) {
-
-        // Without this, someone opening the app at one in the morning sees
-        // four prayers already ticked and no obvious reason why.
-        if (pd.dayOffset != 0) {
-            Text(
-                S.stillPreviousDay,
-                Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                fontSize = 11.sp, color = AMBER,
-            )
-        }
-
-        // --- current prayer, its qaza time, and the countdown --------------
-        if (current != null) {
-            val (name, startAt, qazaAt) = current
-            val left = Tracker.minutesLeft(pd.dayMinutes, startAt, qazaAt)
-            val total = Tracker.endInDay(startAt, qazaAt) - startAt.minutes
-            val fraction = if (total <= 0) 0f else left.toFloat() / total.toFloat()
-            val urgent = left <= 30
-
-            GradientPanel(
-                Modifier.fillMaxWidth(),
-                colors = if (urgent) listOf(Color(0x33E05555), Color(0x11E05555))
-                         else listOf(Color(0x33D9B45B), Color(0x0FD9B45B)),
-                stroke = if (urgent) Color(0x44E05555) else Color(0x33D9B45B),
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        S.currentPrayer, fontSize = 10.sp, color = MUTED,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
-                    )
-                    Spacer(Modifier.height(14.dp))
-
-                    // The ring drains as the window closes -- how much time is
-                    // left is the one thing worth seeing without reading.
-                    CountdownRing(fraction = fraction, urgent = urgent) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                Strings.prayerName(lang, name), fontSize = 27.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (urgent) RED else GOLD,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            // `left` counts whole minutes from the start of
-                            // this minute; the seconds already gone come off.
-                            Text(
-                                countdownText(left * 60 - now.second),
-                                style = LocalTextStyle.current.merge(TABULAR),
-                                fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                                color = if (urgent) RED else GREEN,
-                            )
-                            Text(S.left, fontSize = 10.sp, color = MUTED)
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column {
-                            Text(S.started, fontSize = 9.sp, color = MUTED,
-                                fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            Text(startAt.format12(), fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(S.becomesQazaAt, fontSize = 9.sp, color = MUTED,
-                                fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            Text(
-                                qazaAt.format12(), fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (urgent) RED else Color.Unspecified,
-                            )
-                        }
-                    }
-
-                    if (done.contains(name)) {
-                        Spacer(Modifier.height(12.dp))
-                        Box(
-                            Modifier
-                                .clip(CircleShape)
-                                .background(Color(0x224EC27F))
-                                .padding(horizontal = 12.dp, vertical = 5.dp),
-                        ) {
-                            Text("✓  ${S.markedAsPrayed}", fontSize = 12.sp,
-                                color = GREEN, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-        } else {
-            GradientPanel(
-                Modifier.fillMaxWidth(),
-                colors = listOf(Color(0x22D9B45B), Color(0x0AD9B45B)),
-                stroke = Color(0x26D9B45B),
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(S.noPrayerDue, fontSize = 10.sp, color = MUTED,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Text(Strings.prayerName(lang, next), fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold, color = GOLD)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "${S.beginsIn} ${countdownText(minsToNext * 60 - now.second)}",
-                        style = LocalTextStyle.current.merge(TABULAR),
-                        fontSize = 13.sp, color = MUTED,
-                    )
-                }
-            }
-        }
-
-        // --- upcoming ------------------------------------------------------
-        if (current != null) {
-            Spacer(Modifier.height(10.dp))
-            Panel(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(S.upNext, fontSize = 9.sp, color = MUTED,
-                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Spacer(Modifier.height(3.dp))
-                        Text(Strings.prayerName(lang, next), fontSize = 17.sp,
-                            fontWeight = FontWeight.SemiBold)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        // nextStart, not a lookup in this day's list: during
-                        // Isha the next Fajr is tomorrow morning's.
-                        Text(
-                            nextStart?.format12() ?: "—",
-                            fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = GOLD,
-                        )
-                        Text("${minsToNext / 60}h ${minsToNext % 60}m",
-                            fontSize = 11.sp, color = MUTED)
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // --- Sehri and Iftar ------------------------------------------------
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            InfoTile(S.sehriEnds, t.sehriEnd.format12(), Modifier.weight(1f))
-            InfoTile(S.iftar, t.iftar.format12(), Modifier.weight(1f))
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        StreakCard(
-            summary = streak,
-            doneToday = done,
-            onOpenHistory = { showHistory = true },
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        // --- the five prayers, tappable --------------------------------------
-        Panel(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Row {
-                    Spacer(Modifier.width(10.dp))
-                    Text(S.prayer, Modifier.weight(1.1f), fontSize = 9.sp, color = MUTED,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(S.azan, Modifier.weight(0.9f), fontSize = 9.sp,
-                        color = MUTED, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(S.qazaAt, Modifier.weight(0.9f), fontSize = 9.sp, color = MUTED,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Spacer(Modifier.width(30.dp))
-                }
-                Spacer(Modifier.height(6.dp))
-                HorizontalDivider(color = FAINT)
-
-                t.list().forEachIndexed { i, (name, startAt, endAt) ->
-                    val status = statuses[i].second
-                    val tint = when (status) {
-                        PrayerStatus.DONE -> GREEN
-                        PrayerStatus.MISSED -> RED
-                        PrayerStatus.DUE -> GOLD
-                        PrayerStatus.UPCOMING -> Color.Unspecified
-                    }
-                    // A prayer whose azan has not been called cannot have
-                    // been offered, so it is not offered for marking either.
-                    val markable = status != PrayerStatus.UPCOMING
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = markable) { toggle(name) }
-                            .alpha(if (markable) 1f else 0.5f)
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // A coloured spine on the active row, so the prayer
-                        // you are in is findable at a glance.
-                        Box(
-                            Modifier
-                                .width(3.dp)
-                                .height(if (status == PrayerStatus.DUE) 30.dp else 18.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    when (status) {
-                                        PrayerStatus.DONE -> GREEN
-                                        PrayerStatus.MISSED -> RED
-                                        PrayerStatus.DUE -> GOLD
-                                        PrayerStatus.UPCOMING -> Color.Transparent
-                                    }
-                                ),
-                        )
-                        Spacer(Modifier.width(7.dp))
-                        Column(Modifier.weight(1.1f)) {
-                            Text(
-                                Strings.prayerName(lang, name), fontSize = 15.sp, color = tint,
-                                fontWeight = if (status == PrayerStatus.DUE)
-                                    FontWeight.Bold else FontWeight.Normal,
-                            )
-                            if (status == PrayerStatus.MISSED) {
-                                Text(S.qazaOwed, fontSize = 10.sp, color = RED)
-                            }
-                        }
-                        Text(startAt.format12(), Modifier.weight(0.9f), fontSize = 14.sp)
-                        Text(endAt.format12(), Modifier.weight(0.9f), fontSize = 13.sp,
-                            color = MUTED)
-                        Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                when (status) {
-                                    PrayerStatus.DONE -> "✓"
-                                    PrayerStatus.MISSED -> "✕"
-                                    else -> "○"
-                                },
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (status == PrayerStatus.UPCOMING) FAINT2 else tint,
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = FAINT)
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(S.tapToMark, fontSize = 11.5.sp, color = MUTED)
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Panel(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Text(S.alsoToday, fontSize = 9.sp, color = MUTED,
-                    fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Spacer(Modifier.height(10.dp))
-                MiniRow(S.sunrise, t.sunrise.format12())
-                MiniRow(S.tahajjud, t.tahajjudStart.format12())
-                MiniRow(S.ishraq,
-                    "${t.ishraqStart.format12()} – ${t.ishraqEnd.format12()}")
-                MiniRow(S.chasht,
-                    "${t.chashtStart.format12()} – ${t.chashtEnd.format12()}")
-                Spacer(Modifier.height(6.dp))
-                HorizontalDivider(color = FAINT)
-                Spacer(Modifier.height(6.dp))
-                MiniRow(S.avoidPrayer,
-                    "${t.makruhAfterSunrise.first.format12()} – " +
-                        t.makruhAfterSunrise.second.format12(), AMBER)
-                MiniRow(S.avoidPrayer,
-                    "${t.makruhBeforeZuhr.first.format12()} – " +
-                        t.makruhBeforeZuhr.second.format12(), AMBER)
-                MiniRow(S.avoidPrayer,
-                    "${t.makruhBeforeMaghrib.first.format12()} – " +
-                        t.makruhBeforeMaghrib.second.format12(), AMBER)
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-        Text("${settings.method.label} · ${S.asr}: ${settings.asr.label}",
-            fontSize = 11.sp, color = MUTED)
-        Spacer(Modifier.height(4.dp))
-        Text(S.followMasjid, fontSize = 11.sp, color = MUTED)
-
-        Spacer(Modifier.height(24.dp))
-        Footer()
-        Spacer(Modifier.height(40.dp))
-    }
-
-    if (showHistory) {
-        CalendarDialog(
-            prefs = prefs,
-            prayerDay = day,
-            dayMinutes = pd.dayMinutes,
-            city = city,
-            settings = settings,
-            lang = lang,
-            onDismiss = { showHistory = false },
-            onChanged = {
-                historyVersion++
-                done = Prefs.readDone(prefs, day.year, day.monthValue, day.dayOfMonth)
-            },
-        )
-    }
-}
-
-/**
- * The ring around the current prayer. [fraction] is how much of the window is
- * still open, so it empties as the deadline approaches rather than filling.
- */
-@Composable
-private fun CountdownRing(
-    fraction: Float,
-    urgent: Boolean,
-    content: @Composable () -> Unit,
-) {
-    val ring = if (urgent) RED else GOLD
-    Box(Modifier.size(172.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val width = 9.dp.toPx()
-            val inset = width / 2f
-            val arc = Size(size.width - width, size.height - width)
-            drawArc(
-                color = Color(0x14FFFFFF), startAngle = -90f, sweepAngle = 360f,
-                useCenter = false, topLeft = Offset(inset, inset), size = arc,
-                style = Stroke(width = width, cap = StrokeCap.Round),
-            )
-            drawArc(
-                color = ring, startAngle = -90f,
-                sweepAngle = 360f * fraction.coerceIn(0f, 1f),
-                useCenter = false, topLeft = Offset(inset, inset), size = arc,
-                style = Stroke(width = width, cap = StrokeCap.Round),
-            )
-        }
-        content()
-    }
-}
-
-/**
- * Current streak and longest streak together.
- *
- * When the run going on now is the best there has been, saying so is the
- * whole reward; when an older run was longer, showing both gives the number
- * to aim at. Showing only one of the two would waste whichever case applies.
- */
-@Composable
-private fun StreakCard(
-    summary: StreakSummary,
-    doneToday: Set<String>,
-    onOpenHistory: () -> Unit,
-) {
-    val S = LocalStr.current
-    val live = summary.current > 0
-    val record = live && summary.currentIsBest
-
-    GradientPanel(
-        Modifier.fillMaxWidth().clickable { onOpenHistory() },
-        colors = when {
-            record -> listOf(Color(0x334EC27F), Color(0x0F4EC27F))
-            live -> listOf(Color(0x224EC27F), Color(0x0A4EC27F))
-            else -> listOf(Color(0x12FFFFFF), Color(0x08FFFFFF))
-        },
-        stroke = if (live) Color(0x334EC27F) else STROKE,
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(S.streak, fontSize = 9.sp, color = MUTED,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "${summary.current} ${if (summary.current == 1) S.day else S.days}",
-                        fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                        color = if (live) GREEN else MUTED,
-                    )
-                }
-
-                // The record column only earns its space once there is a
-                // record to show.
-                if (summary.best > 0) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(S.longest, fontSize = 9.sp, color = MUTED,
-                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Spacer(Modifier.height(2.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (record) {
-                                Text("★ ", fontSize = 14.sp, color = GOLD)
-                            }
-                            Text(
-                                "${summary.best} ${if (summary.best == 1) S.day else S.days}",
-                                fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                                color = GOLD,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Dots(Tracker.completedCount(doneToday))
-                Spacer(Modifier.width(9.dp))
-                Text(
-                    "${Tracker.completedCount(doneToday)} ${S.ofFiveToday}",
-                    Modifier.weight(1f), fontSize = 12.sp, color = MUTED,
-                )
-                Text("${S.pastDays} ›", fontSize = 12.sp, color = GOLD,
-                    fontWeight = FontWeight.SemiBold)
-            }
-
-            Spacer(Modifier.height(8.dp))
-            Text(
-                when {
-                    record -> S.thisIsYourBest
-                    live -> "${summary.best - summary.current + 1} " +
-                        "${S.days} ${S.toBeatYourBest}"
-                    else -> S.noStreakYet
-                },
-                fontSize = 11.5.sp,
-                color = if (record) GREEN else MUTED,
-            )
-        }
-    }
-}
-
-/** Five dots: today's five prayers, filled as they are marked. */
-@Composable
-private fun Dots(count: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        repeat(5) { i ->
-            Box(
-                Modifier
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(if (i < count) GREEN else Color(0x33FFFFFF)),
-            )
-        }
-    }
-}
-
-@Composable
-private fun InfoTile(label: String, value: String, mod: Modifier) {
-    Panel(mod) {
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(label, fontSize = 11.sp, color = MUTED)
-            Spacer(Modifier.height(4.dp))
-            Text(value, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = GOLD)
-        }
-    }
-}
-
-@Composable
-private fun MiniRow(label: String, value: String, color: Color = Color.Unspecified) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-        Text(label, Modifier.weight(1f), fontSize = 13.sp,
-            color = if (color == Color.Unspecified) MUTED else color)
-        Text(value, fontSize = 13.sp)
-    }
-}
-
 @Composable
 fun MonthScreen(
     city: City,
@@ -1073,163 +368,129 @@ fun MonthScreen(
     }
     var expanded by remember(year, month) { mutableStateOf(-1) }
 
-    Column(Modifier.fillMaxSize()) {
-
-        // Month picker: all twelve, always reachable.
-        LazyRow(
-            Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+    val months = rememberLazyListState((month - 3).coerceAtLeast(0))
+    val table = rememberLazyListState(if (isCurrentMonth) (todayDay - 5).coerceAtLeast(0) else 0)
+    LaunchedEffect(year, month, isCurrentMonth) {
+        table.scrollToItem(if (isCurrentMonth) (todayDay - 5).coerceAtLeast(0) else 0)
+    }
+    val compact = LocalDensity.current.fontScale > 1.2f
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Heading(Strings.monthName(lang, month), Modifier.weight(1f), 25)
+            IconButton(onClick = { onYear(year - 1) }) {
+                Glyph(R.drawable.ic_left, 18, GREEN, (year - 1).toString())
+            }
+            Text("$year", fontSize = 15.sp, color = GREEN, fontWeight = FontWeight.Bold)
+            IconButton(onClick = { onYear(year + 1) }) {
+                Glyph(R.drawable.ic_right, 18, GREEN, (year + 1).toString())
+            }
+        }
+        LazyRow(Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 10.dp), state = months,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             items(12) { i ->
                 val m = i + 1
-                val on = m == month
-                Box(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(if (on) GOLD else Color(0x14FFFFFF))
-                        .border(
-                            BorderStroke(1.dp, if (on) Color.Transparent else STROKE),
-                            CircleShape,
-                        )
-                        .clickable { onMonth(m) }
-                        .padding(horizontal = 15.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        Strings.monthName(lang, m).take(if (lang.rtl) 4 else 3),
-                        fontSize = 13.sp,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                        color = if (on) Color(0xFF14161C) else MUTED,
-                    )
+                val on = month == m
+                val label = Strings.monthName(lang, m)
+                Box(Modifier.clip(CircleShape).selectable(on, onClick = { onMonth(m) })
+                    .heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                    Text(if (lang.rtl) label else label.take(3),
+                        Modifier.background(if (on) GREEN else CARD, CircleShape)
+                            .widthIn(min = 60.dp).padding(11.dp, 10.dp),
+                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else INK)
                 }
             }
         }
-
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("${Strings.monthName(lang, month)} $year", Modifier.weight(1f),
-                fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            TextButton(onClick = { onYear(year - 1) }) { Text("‹", color = GOLD) }
-            Text("$year", fontSize = 13.sp, color = MUTED)
-            TextButton(onClick = { onYear(year + 1) }) { Text("›", color = GOLD) }
-        }
-        Text(S.tapAnyDay, Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp),
-            fontSize = 11.sp, color = MUTED)
-
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-            listOf(S.day, S.fajr, S.zuhr, S.asr, S.maghrib, S.isha)
-                .forEachIndexed { i, h ->
-                    Text(h, Modifier.weight(if (i == 0) 0.6f else 1f), fontSize = 10.sp,
-                        color = MUTED, fontWeight = FontWeight.Bold)
+        Panel(Modifier.weight(1f).fillMaxWidth()) {
+            Row(Modifier.padding(10.dp, 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(S.day, S.fajr, S.zuhr, S.asr, S.maghrib, S.isha).forEachIndexed { i, label ->
+                    Text(label, Modifier.weight(monthColumn(i)), color = MUTED, textAlign = TextAlign.Center,
+                        fontWeight = FontWeight.SemiBold, fontSize = if (compact) 10.sp else 11.sp)
                 }
-            Spacer(Modifier.width(18.dp))
-        }
-        HorizontalDivider(color = FAINT)
-
-        LazyColumn(Modifier.weight(1f)) {
-            items(rows) { (day, t) ->
-                val isToday = isCurrentMonth && day == todayDay
-                val isOpen = expanded == day
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(
-                            when {
-                                isOpen -> Color(0x18FFFFFF)
-                                isToday -> Color(0x22D9B45B)
-                                else -> Color.Transparent
+                Spacer(Modifier.width(14.dp))
+            }
+            HorizontalDivider(color = FAINT)
+            LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 10.dp), state = table) {
+                items(rows) { (day, t) ->
+                    val isToday = isCurrentMonth && day == todayDay
+                    val isOpen = expanded == day
+                    Column(
+                        Modifier.fillMaxWidth().clip(R12)
+                            .background(if (isOpen || isToday) ACTIVE else Color.Transparent)
+                            .clickable { expanded = if (isOpen) -1 else day }
+                    ) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            val values = listOf("$day") + t.list().map { it.second.format12().substringBefore(' ') }
+                            values.forEachIndexed { i, value ->
+                                Text(value, Modifier.weight(monthColumn(i)), textAlign = TextAlign.Center,
+                                    fontSize = if (compact) 11.sp else 13.sp, fontFamily = Sans,
+                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isToday) GREEN else if (i == 0) MUTED else INK)
                             }
-                        )
-                        .clickable { expanded = if (isOpen) -1 else day }
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
-                        Text("$day", Modifier.weight(0.6f), fontSize = 12.sp,
-                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isToday) GOLD else MUTED)
-                        listOf(t.fajr, t.zuhr, t.asr, t.maghrib, t.isha).forEach {
-                            Text(
-                                it.format12().removeSuffix(" AM").removeSuffix(" PM"),
-                                Modifier.weight(1f), fontSize = 12.sp,
-                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                            )
+                            Glyph(if (isOpen) R.drawable.ic_down else R.drawable.ic_right, 14, MUTED)
                         }
-                        // Chevron: points right when closed, down when open, so
-                        // it is obvious the row opens rather than just sitting there.
-                        Text(
-                            "›",
-                            Modifier.width(18.dp).rotate(if (isOpen) 90f else 0f),
-                            fontSize = 17.sp,
-                            color = if (isOpen) GOLD else MUTED,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-
-                    if (isOpen) {
-                        Column(Modifier.padding(16.dp, 2.dp, 16.dp, 16.dp)) {
-                            Text(
-                                "${Strings.monthName(lang, month)} $day, $year · " +
-                                    Strings.cityName(lang, city.name),
-                                fontSize = 12.sp, color = GOLD,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            t.fullDay().forEach { row ->
-                                val avoid = row.label == "Avoid prayer"
-                                Row(
-                                    Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(Modifier.weight(1.25f)) {
-                                        Text(
-                                            Strings.prayerName(lang, row.label),
-                                            fontSize = 13.sp,
-                                            color = if (avoid) AMBER else Color.Unspecified,
-                                        )
-                                        row.note?.let {
-                                            Text(it, fontSize = 10.sp, color = MUTED)
+                        if (isOpen) {
+                            Column(Modifier.padding(16.dp, 2.dp, 16.dp, 16.dp)) {
+                                Text(
+                                    "${Strings.monthName(lang, month)} $day, $year · " +
+                                        Strings.cityName(lang, city.name),
+                                    fontSize = 12.sp, color = GOLD,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                t.fullDay().forEach { row ->
+                                    val avoid = row.label == "Avoid prayer"
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1.25f)) {
+                                            Text(
+                                                Strings.prayerName(lang, row.label),
+                                                fontSize = 13.sp,
+                                                color = if (avoid) AMBER else Color.Unspecified,
+                                            )
+                                            row.note?.let {
+                                                Text(it, fontSize = 10.sp, color = MUTED)
+                                            }
                                         }
+                                        Text(row.start.format12(), Modifier.weight(0.85f),
+                                            fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                        Text(row.end?.format12() ?: "—",
+                                            Modifier.weight(0.85f), fontSize = 12.sp,
+                                            color = MUTED, textAlign = TextAlign.End)
                                     }
-                                    Text(row.start.format12(), Modifier.weight(0.85f),
-                                        fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                    Text(row.end?.format12() ?: "—",
-                                        Modifier.weight(0.85f), fontSize = 12.sp,
-                                        color = MUTED, textAlign = TextAlign.End)
+                                    HorizontalDivider(color = FAINT)
                                 }
-                                HorizontalDivider(color = FAINT)
+                                Spacer(Modifier.height(8.dp))
+                                Text(S.windowNote, fontSize = 10.5.sp, color = MUTED)
                             }
-                            Spacer(Modifier.height(8.dp))
-                            Text(S.windowNote, fontSize = 10.5.sp, color = MUTED)
                         }
                     }
+                    HorizontalDivider(color = FAINT)
                 }
-                HorizontalDivider(color = FAINT)
-            }
-            item {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(S.amPmNote, fontSize = 11.sp, color = MUTED)
-                    Spacer(Modifier.height(20.dp))
-                    Footer()
-                    Spacer(Modifier.height(30.dp))
+                item {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text(S.amPmNote, fontSize = 11.sp, color = MUTED)
+                        Spacer(Modifier.height(20.dp))
+                        Footer()
+                        Spacer(Modifier.height(30.dp))
+                    }
                 }
             }
         }
+        Text(S.tapAnyDay, Modifier.fillMaxWidth().padding(vertical = 5.dp), fontSize = 11.sp,
+            color = MUTED, textAlign = TextAlign.Center)
     }
 }
 
-/**
- * The Islamic calendar.
- *
- * Three things, in the order they are wanted: today's date, the month laid out
- * against the Gregorian one, and what is coming.
- *
- * The adjustment sits between the date and the month rather than hidden in
- * Settings, because it is not really a setting — it is part of reading the
- * date honestly. The calculated calendar and the announced one drift apart by
- * a day or two, and someone who has just heard the Ruet-e-Hilal announcement
- * should be able to line the app up with it without hunting.
- */
+private fun monthColumn(i: Int) = when (i) {
+    0 -> .7f
+    4 -> 1.3f
+    else -> 1f
+}
+
 @Composable
 fun HijriScreen(
     today: LocalDate,
@@ -1257,67 +518,19 @@ fun HijriScreen(
             .padding(top = 12.dp),
     ) {
 
-        // --- today ---------------------------------------------------------
-        GradientPanel(
-            Modifier.fillMaxWidth(),
-            colors = listOf(Color(0x33D9B45B), Color(0x0FD9B45B)),
-            stroke = Color(0x33D9B45B),
-        ) {
-            Column(
-                Modifier.fillMaxWidth().padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(S.islamicDate, fontSize = 10.sp, color = MUTED,
-                    fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                Spacer(Modifier.height(10.dp))
-                Text("${hijri.day}", fontSize = 40.sp, fontWeight = FontWeight.Bold,
-                    color = GOLD)
-                Text(Strings.hijriMonth(lang, hijri.month), fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold)
-                Text("${hijri.year} AH", fontSize = 13.sp, color = MUTED)
-                Spacer(Modifier.height(10.dp))
-                HorizontalDivider(color = FAINT)
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "${Strings.weekdayShort(lang, today.dayOfWeek.value % 7)}  " +
-                        "${today.dayOfMonth} ${Strings.monthName(lang, today.monthValue)} " +
-                        "${today.year}",
-                    fontSize = 13.sp, color = MUTED,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // --- the adjustment -------------------------------------------------
-        Panel(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(S.hijriAdjust, fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold)
-                        Text(S.hijriAdjustHelp, fontSize = 10.5.sp, color = MUTED)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    StepperButton("\u2212") {
-                        if (adjust > -Hijri.MAX_ADJUST) onAdjust(adjust - 1)
-                    }
-                    Box(
-                        Modifier.width(52.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            if (adjust > 0) "+$adjust" else "$adjust",
-                            fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                            color = if (adjust == 0) MUTED else GOLD,
-                        )
-                    }
-                    StepperButton("+") {
-                        if (adjust < Hijri.MAX_ADJUST) onAdjust(adjust + 1)
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(S.hijriNote, fontSize = 10.5.sp, color = MUTED)
+        Box(Modifier.fillMaxWidth().clip(R20).background(colorResource(R.color.sky))) {
+            Landscape(Modifier.matchParentSize(), crop = false)
+            val sky = colorResource(R.color.sky)
+            val stops = listOf(sky, sky.copy(alpha = .82f), Color.Transparent)
+            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(if (rtl) stops.reversed() else stops)))
+            Column(Modifier.padding(18.dp, 23.dp).fillMaxWidth(.72f)) {
+                SectionLabel(S.islamicDate, R.drawable.ic_isha, GOLD)
+                Heading("${hijri.day} ${Strings.hijriMonth(lang, hijri.month)}", size = 27)
+                Text("${hijri.year}${if (rtl) "ھ" else " AH"}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("${Strings.weekdayShort(lang, today.dayOfWeek.value % 7)}, " +
+                    "${today.dayOfMonth} ${Strings.monthName(lang, today.monthValue)} ${today.year}",
+                    fontSize = 12.sp)
             }
         }
 
@@ -1327,10 +540,10 @@ fun HijriScreen(
         Panel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = {
+                    IconButton(onClick = {
                         if (shownMonth == 1) { shownMonth = 12; shownYear-- }
                         else shownMonth--
-                    }) { Text("\u2039", fontSize = 20.sp, color = GOLD) }
+                    }) { Glyph(R.drawable.ic_left, 20, GREEN, Strings.hijriMonth(lang, (shownMonth + 10) % 12 + 1)) }
                     Column(
                         Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1361,10 +574,10 @@ fun HijriScreen(
                         Text(span, fontSize = 11.sp, color = MUTED,
                             textAlign = TextAlign.Center)
                     }
-                    TextButton(onClick = {
+                    IconButton(onClick = {
                         if (shownMonth == 12) { shownMonth = 1; shownYear++ }
                         else shownMonth++
-                    }) { Text("\u203A", fontSize = 20.sp, color = GOLD) }
+                    }) { Glyph(R.drawable.ic_right, 20, GREEN, Strings.hijriMonth(lang, shownMonth % 12 + 1)) }
                 }
 
                 Row(Modifier.fillMaxWidth()) {
@@ -1420,20 +633,19 @@ fun HijriScreen(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        // --- what is coming -------------------------------------------------
+        Heading(S.comingUp, Modifier.padding(top = 20.dp, bottom = 12.dp))
         Panel(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Text(S.comingUp, fontSize = 9.sp, color = MUTED,
-                    fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Spacer(Modifier.height(10.dp))
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 events.forEachIndexed { i, u ->
                     if (i > 0) HorizontalDivider(color = FAINT)
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Box(Modifier.size(34.dp).background(PAPER, CircleShape), contentAlignment = Alignment.Center) {
+                            Glyph(R.drawable.ic_star, 16, GOLD)
+                        }
+                        Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(Strings.eventName(lang, u.event), fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1455,10 +667,43 @@ fun HijriScreen(
                             },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (u.daysAway <= 1) GREEN else MUTED,
+                            color = GREEN,
                         )
                     }
                 }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        // --- the adjustment -------------------------------------------------
+        Panel(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(S.hijriAdjust, fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold)
+                        Text(S.hijriAdjustHelp, fontSize = 12.sp, color = MUTED)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    StepperButton("\u2212") {
+                        if (adjust > -Hijri.MAX_ADJUST) onAdjust(adjust - 1)
+                    }
+                    Box(
+                        Modifier.width(52.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (adjust > 0) "+$adjust" else "$adjust",
+                            fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                            color = if (adjust == 0) MUTED else GOLD,
+                        )
+                    }
+                    StepperButton("+") {
+                        if (adjust < Hijri.MAX_ADJUST) onAdjust(adjust + 1)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(S.hijriNote, fontSize = 12.sp, color = MUTED)
             }
         }
 
@@ -1472,9 +717,9 @@ fun HijriScreen(
 private fun StepperButton(label: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(34.dp)
+            .size(44.dp)
             .clip(CircleShape)
-            .background(Color(0x22D9B45B))
+            .background(ACTIVE)
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -1482,7 +727,7 @@ private fun StepperButton(label: String, onClick: () -> Unit) {
     }
 }
 
-private val HIJRI_CELL = 50.dp
+private val HIJRI_CELL = 46.dp
 
 /** One square of the Islamic month: the Hijri day large, the Gregorian small. */
 @Composable
@@ -1502,9 +747,9 @@ private fun HijriCell(
             .heightIn(min = HIJRI_CELL)
             .padding(1.dp)
             .clip(R12)
-            .background(if (isToday) Color(0x33D9B45B) else Color.Transparent)
+            .background(if (isToday) GREEN else Color.Transparent)
             .border(
-                BorderStroke(1.dp, if (isToday) GOLD else Color.Transparent), R12)
+                BorderStroke(1.dp, if (isEvent) GOLD else Color.Transparent), R12)
             .padding(vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -1515,8 +760,8 @@ private fun HijriCell(
                 lineHeight = 18.sp,
                 fontWeight = if (isToday || isEvent) FontWeight.Bold else FontWeight.Normal,
                 color = when {
-                    isToday -> GOLD
-                    isEvent -> GREEN
+                    isToday -> MaterialTheme.colorScheme.onPrimary
+                    isEvent -> GOLD
                     else -> Color.Unspecified
                 },
             )
@@ -1524,7 +769,7 @@ private fun HijriCell(
                 "$gregorianDay",
                 fontSize = 11.sp,
                 lineHeight = 13.sp,
-                color = if (isToday) GOLD_DIM else MUTED,
+                color = if (isToday) MaterialTheme.colorScheme.onPrimary else MUTED,
             )
         }
     }
@@ -1675,11 +920,8 @@ fun QiblaScreen(city: City, lang: Lang) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("${S.qiblaFrom} ${Strings.cityName(lang, city.name)}", fontSize = 10.sp,
-            color = MUTED, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        Spacer(Modifier.height(6.dp))
-        Text("${Math.round(qibla)}°  ${Qibla.compassPoint(qibla)}",
-            fontSize = 32.sp, fontWeight = FontWeight.Bold, color = GOLD)
+        SectionLabel("${S.qiblaFrom} ${Strings.cityName(lang, city.name)}")
+        Heading("${Math.round(qibla)}°  ${Qibla.compassPoint(qibla)}", size = 35)
         Text("${S.fromTrueNorth}  ·  ${Math.round(distance)} ${S.kmToMakkah}",
             fontSize = 12.sp, color = MUTED)
 
@@ -1705,7 +947,7 @@ fun QiblaScreen(city: City, lang: Lang) {
         when {
             !compass.available -> {
                 val context = LocalContext.current
-                Panel(fill = Color(0x1AE8853F), stroke = Color(0x33E8853F)) {
+                Panel(fill = CARD, stroke = FAINT) {
                     Column(Modifier.padding(16.dp)) {
                         Text(S.noCompass, fontWeight = FontWeight.SemiBold,
                             color = AMBER, fontSize = 14.sp)
@@ -1740,7 +982,7 @@ fun QiblaScreen(city: City, lang: Lang) {
             aligned -> Box(
                 Modifier
                     .clip(CircleShape)
-                    .background(Color(0x224EC27F))
+                    .background(ACTIVE)
                     .padding(horizontal = 18.dp, vertical = 9.dp),
             ) {
                 Text(S.facingQibla, fontSize = 16.sp,
@@ -1761,8 +1003,7 @@ fun QiblaScreen(city: City, lang: Lang) {
 
             Panel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text(S.accurateReading, fontSize = 9.sp, color = MUTED,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    SectionLabel(S.accurateReading, R.drawable.ic_qibla)
                     Spacer(Modifier.height(10.dp))
                     Text(S.holdFlat, fontSize = 13.sp)
                     Spacer(Modifier.height(5.dp))
@@ -1803,8 +1044,7 @@ private fun SunGuide(qibla: Double, sun: Qibla.Sun, sunUp: Boolean, sunsetAzimut
         else "${S.turnLeft} ${Math.round(-t)}°"
     }
 
-    Text(S.useTheSun, fontSize = 9.sp, color = MUTED,
-        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    SectionLabel(S.useTheSun, R.drawable.ic_zuhr)
     Spacer(Modifier.height(8.dp))
     if (sunUp) {
         Text(S.faceTheSun, fontSize = 13.sp)
@@ -1836,73 +1076,110 @@ fun CompassDial(
     // Rotating the whole dial by -heading keeps north pointing at real north,
     // so the Qibla needle sits where you must physically turn to.
     val needle = if (live) qiblaBearing - headingTrue else qiblaBearing
-    val ring = if (aligned) GREEN else GOLD
-
-    Canvas(Modifier.size(260.dp)) {
-        val c = Offset(size.width / 2f, size.height / 2f)
-        val r = size.minDimension / 2f - 14f
-
-        drawCircle(color = FAINT, radius = r, center = c, style = Stroke(width = 2f))
-        drawCircle(color = FAINT, radius = r * 0.66f, center = c, style = Stroke(width = 1f))
-
-        // Tick marks every 15 degrees, turning with the phone.
-        for (i in 0 until 24) {
-            val a = Math.toRadians((i * 15f - if (live) headingTrue else 0f).toDouble())
-            val long = i % 6 == 0
-            val outer = r
-            val inner = r - if (long) 16f else 8f
-            drawLine(
-                color = if (long) MUTED else FAINT,
-                start = Offset(c.x + (inner * kotlin.math.sin(a)).toFloat(),
-                               c.y - (inner * kotlin.math.cos(a)).toFloat()),
-                end = Offset(c.x + (outer * kotlin.math.sin(a)).toFloat(),
-                             c.y - (outer * kotlin.math.cos(a)).toFloat()),
-                strokeWidth = if (long) 3f else 1.5f,
-            )
+    val gold = GOLD
+    val green = GREEN
+    val face = CARD
+    val centerFill = PAPER
+    val ink = INK
+    val marks = MUTED
+    val north = RED
+    val line = FAINT
+    val type = remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 14f
+            textAlign = android.graphics.Paint.Align.CENTER
+            isFakeBoldText = true
         }
-
-        // North marker.
-        val na = Math.toRadians((-(if (live) headingTrue else 0f)).toDouble())
-        drawCircle(
-            color = RED, radius = 7f,
-            center = Offset(c.x + ((r - 28f) * kotlin.math.sin(na)).toFloat(),
-                            c.y - ((r - 28f) * kotlin.math.cos(na)).toFloat()),
-        )
-
-        // Sun-up mode: the top of the dial is the sun, so mark it there.
-        if (sunAtTop) {
-            val sc = Offset(c.x, c.y - (r - 52f))
-            drawCircle(color = AMBER, radius = 13f, center = sc)
-            for (i in 0 until 8) {
-                val a = Math.toRadians(i * 45.0)
-                val sx = kotlin.math.sin(a).toFloat()
-                val cy = kotlin.math.cos(a).toFloat()
-                drawLine(
-                    color = AMBER,
-                    start = Offset(sc.x + 18f * sx, sc.y - 18f * cy),
-                    end = Offset(sc.x + 26f * sx, sc.y - 26f * cy),
-                    strokeWidth = 3f, cap = StrokeCap.Round,
-                )
+    }
+    // All coordinates are in a 320-unit square. The dial follows true north,
+    // while the star remains fixed and the Kaaba tracks the bearing.
+    Canvas(Modifier.widthIn(max = 312.dp).fillMaxWidth().aspectRatio(1f)) {
+        val unit = size.minDimension / 320f
+        withTransform({ scale(unit, unit, Offset.Zero) }) {
+            val c = Offset(160f, 160f)
+            drawCircle(face, 149f, c)
+            drawCircle(line, 149f, c, style = Stroke(1f))
+            drawCircle(gold.copy(alpha = .35f), 141f, c, style = Stroke(1f))
+            rotate(if (live) -headingTrue else 0f, c) {
+                repeat(120) { i ->
+                    rotate(i * 3f, c) {
+                        val major = i % 10 == 0
+                        val len = if (major) 13f else if (i % 5 == 0) 9f else 4f
+                        drawLine(if (major) gold else marks.copy(alpha = .65f),
+                            Offset(160f, 25f), Offset(160f, 25f + len),
+                            if (i % 5 == 0) 1.8f else 1.1f, StrokeCap.Round)
+                        if (i % 30 == 0) {
+                            type.color = (if (i == 0) north else ink).toArgb()
+                            drawContext.canvas.nativeCanvas.drawText("NESW"[i / 30].toString(), 160f, 56f, type)
+                        }
+                    }
+                }
+            }
+            drawCircle(centerFill, 89f, c)
+            drawCircle(line, 89f, c, style = Stroke(1f))
+            val petal = Path().apply {
+                moveTo(160f, 78f)
+                lineTo(192f, 147f)
+                lineTo(160f, 166f)
+                lineTo(128f, 147f)
+                close()
+            }
+            repeat(8) { i ->
+                rotate(45f * i, c) { drawPath(petal, gold.copy(alpha = .24f), style = Stroke(1f)) }
+            }
+            rotate(needle, c) {
+                val tip = Path().apply {
+                    moveTo(160f, 64f)
+                    lineTo(143f, 160f)
+                    lineTo(177f, 160f)
+                    close()
+                }
+                drawPath(tip, gold)
+                drawPath(Path().apply {
+                    moveTo(160f, 64f)
+                    lineTo(143f, 160f)
+                    lineTo(160f, 160f)
+                    close()
+                }, Color.White.copy(alpha = .37f))
+                drawPath(Path().apply {
+                    moveTo(143f, 160f)
+                    lineTo(177f, 160f)
+                    lineTo(160f, 232f)
+                    close()
+                }, green)
+                val marker = Offset(160f, 21f)
+                drawCircle(centerFill, 19f, marker)
+                drawCircle(Color(0xFFFFD18B), 16f, marker)
+                rotate(-needle, marker) {
+                    val cube = Path().apply {
+                        moveTo(150f, 15f)
+                        lineTo(159f, 12f)
+                        lineTo(170f, 15f)
+                        lineTo(170f, 26f)
+                        lineTo(161f, 30f)
+                        lineTo(150f, 26f)
+                        close()
+                    }
+                    drawPath(cube, Color(0xFF112320))
+                    val edge = Color(0xFFFFD18B)
+                    drawLine(edge, Offset(150f, 18f), Offset(161f, 22f), 1.5f)
+                    drawLine(edge, Offset(161f, 22f), Offset(170f, 18f), 1.5f)
+                    drawLine(edge, Offset(161f, 18f), Offset(161f, 30f), 1.5f)
+                }
+            }
+            drawCircle(centerFill, 13f, c)
+            drawCircle(if (aligned) green else gold, 13f, c, style = Stroke(3f))
+            drawCircle(gold, 5f, c)
+            if (sunAtTop) {
+                val sun = Offset(160f, 75f)
+                drawCircle(gold, 6f, sun)
+                repeat(8) { i ->
+                    rotate(i * 45f, sun) {
+                        drawLine(gold, Offset(160f, 65f), Offset(160f, 62f), 2f, StrokeCap.Round)
+                    }
+                }
             }
         }
-
-        // The Qibla needle.
-        val qa = Math.toRadians(needle.toDouble())
-        val tip = Offset(c.x + ((r - 24f) * kotlin.math.sin(qa)).toFloat(),
-                         c.y - ((r - 24f) * kotlin.math.cos(qa)).toFloat())
-        val leftA = qa + Math.PI * 0.82
-        val rightA = qa - Math.PI * 0.82
-        val path = Path().apply {
-            moveTo(tip.x, tip.y)
-            lineTo(c.x + (34f * kotlin.math.sin(leftA)).toFloat(),
-                   c.y - (34f * kotlin.math.cos(leftA)).toFloat())
-            lineTo(c.x, c.y)
-            lineTo(c.x + (34f * kotlin.math.sin(rightA)).toFloat(),
-                   c.y - (34f * kotlin.math.cos(rightA)).toFloat())
-            close()
-        }
-        drawPath(path, color = ring)
-        drawCircle(color = ring, radius = 9f, center = c)
     }
 }
 
@@ -1938,20 +1215,33 @@ fun CalendarDialog(
     var shown by remember { mutableStateOf(prayerDay.withDayOfMonth(1)) }
     var selected by remember { mutableStateOf<LocalDate?>(prayerDay) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text(S.done) } },
-        title = { Text(S.pastDays, fontSize = 17.sp) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-
+    FullPage(S.pastDays, onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Panel(Modifier.fillMaxWidth()) {
+                val streak = remember(prayerDay, version) {
+                    streakSummary(prayerDay.year, prayerDay.monthValue, prayerDay.dayOfMonth) { y, m, d ->
+                        Tracker.isDayComplete(Prefs.readDone(prefs, y, m, d))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().background(ACTIVE).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Glyph(R.drawable.ic_history, 28, GREEN)
+                    Column(Modifier.weight(1f)) {
+                        Text(S.streak, fontSize = 11.sp, color = MUTED)
+                        Heading("${streak.current} ${if (streak.current == 1) S.day else S.days}")
+                    }
+                    Column {
+                        Text(S.longest, fontSize = 11.sp, color = MUTED)
+                        Heading("${streak.best} ${if (streak.best == 1) S.day else S.days}")
+                    }
+                }
                 // --- month header ------------------------------------------
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(onClick = { shown = shown.minusMonths(1) }) {
-                        Text("‹", fontSize = 20.sp, color = GOLD)
+                        Glyph(R.drawable.ic_left, 20, GREEN, Strings.monthName(lang, shown.minusMonths(1).monthValue))
                     }
                     Text(
                         "${Strings.monthName(lang, shown.monthValue)} ${shown.year}",
@@ -1966,8 +1256,8 @@ fun CalendarDialog(
                         onClick = { if (canGoForward) shown = shown.plusMonths(1) },
                         enabled = canGoForward,
                     ) {
-                        Text("›", fontSize = 20.sp,
-                            color = if (canGoForward) GOLD else Color(0x33FFFFFF))
+                        Glyph(R.drawable.ic_right, 20, if (canGoForward) GREEN else FAINT2,
+                            Strings.monthName(lang, shown.plusMonths(1).monthValue))
                     }
                 }
 
@@ -2028,7 +1318,9 @@ fun CalendarDialog(
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            Column(Modifier.padding(horizontal = 4.dp)) {
                 Text(S.pastDaysHelp, fontSize = 11.sp, color = MUTED)
                 Spacer(Modifier.height(10.dp))
                 HorizontalDivider(color = FAINT)
@@ -2068,7 +1360,7 @@ fun CalendarDialog(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(R12)
-                                .clickable(enabled = markable) {
+                                .toggleable(value = on, enabled = markable, role = Role.Checkbox) {
                                     val next = if (on) doneSet - name else doneSet + name
                                     Prefs.writeDone(prefs, d.year, d.monthValue,
                                         d.dayOfMonth, next)
@@ -2077,23 +1369,19 @@ fun CalendarDialog(
                                     runCatching { NamazWidget.refresh(ctx) }
                                 }
                                 .alpha(if (markable) 1f else 0.45f)
-                                .padding(vertical = 9.dp, horizontal = 4.dp),
+                                .heightIn(min = 48.dp).padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                if (on) "✓" else "○",
-                                Modifier.width(28.dp),
-                                fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                                color = if (on) GREEN else FAINT2,
-                            )
+                            Mark(on, FAINT2)
+                            Spacer(Modifier.width(10.dp))
                             Text(Strings.prayerName(lang, name), fontSize = 14.sp,
                                 color = if (on) GREEN else Color.Unspecified)
                         }
                     }
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 /**
@@ -2112,19 +1400,19 @@ private fun DayCell(
 ) {
     val fill = when {
         future -> Color.Transparent
-        count == 5 -> Color(0x334EC27F)
-        count > 0 -> Color(0x22D9B45B)
-        else -> Color(0x0DFFFFFF)
+        count == 5 -> ACTIVE
+        count > 0 -> GOLD.copy(alpha = .14f)
+        else -> PAPER
     }
     val edge = when {
         isSelected -> GOLD
-        isToday -> Color(0x66D9B45B)
+        isToday -> GREEN
         else -> Color.Transparent
     }
 
     Box(
         modifier
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .padding(2.dp)
             .clip(R12)
             .background(fill)
@@ -2233,7 +1521,7 @@ fun UpdateDialog(decision: UpdateDecision, onDismiss: () -> Unit) {
             Text(if (forced) S.updateRequired else S.updateAvailable, fontSize = 17.sp)
         },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (forced) {
                     Text(S.updateBlockedNote, fontSize = 13.sp)
                     Spacer(Modifier.height(10.dp))
@@ -2629,75 +1917,92 @@ fun WelcomeDialog(lang: Lang, onDone: (City) -> Unit) {
         return
     }
 
-    AlertDialog(
-        onDismissRequest = { },
-        confirmButton = {},
-        title = {
-            Column {
-                Text(S.appName, fontSize = 11.sp, color = GOLD_DIM,
-                    fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Spacer(Modifier.height(4.dp))
-                Text(S.welcomeTitle, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+    val sky = colorResource(R.color.sky)
+    Column(Modifier.fillMaxSize().background(sky).statusBarsPadding().background(PAPER)
+        .navigationBarsPadding().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().background(sky)) {
+            Box(Modifier.fillMaxWidth().height(210.dp).align(Alignment.BottomCenter)) {
+                Landscape(Modifier.matchParentSize())
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                    0f to sky, .44f to Color.Transparent)))
             }
-        },
-        text = {
-            Column {
-                Text(S.welcomeBody, fontSize = 13.sp, color = MUTED)
-                Spacer(Modifier.height(18.dp))
-
-                if (locating) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            Modifier.size(18.dp), color = GOLD, strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text(S.finding, fontSize = 14.sp)
-                    }
-                } else {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(R16)
-                            .background(GOLD)
-                            .clickable {
-                                if (LocationFinder.hasPermission(context)) locate()
-                                else askLocation.launch(
-                                    Manifest.permission.ACCESS_COARSE_LOCATION)
-                            }
-                            .padding(vertical = 13.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(S.useMyLocation, fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold, color = Color(0xFF14161C))
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(R16)
-                            .border(BorderStroke(1.dp, FAINT2), R16)
-                            .clickable { picking = true }
-                            .padding(vertical = 13.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(S.chooseMyCity, fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold)
-                    }
-                }
-
-                problem?.let {
-                    Spacer(Modifier.height(10.dp))
-                    Text(it, fontSize = 12.sp, color = AMBER)
-                }
-
-                Spacer(Modifier.height(14.dp))
-                Text(S.locationPrivacy, fontSize = 10.5.sp, color = MUTED)
-                Spacer(Modifier.height(6.dp))
-                Text(S.changeAnyTime, fontSize = 10.5.sp, color = MUTED)
+            Column(Modifier.fillMaxWidth().padding(top = 30.dp, bottom = 195.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                BrandIcon(88.dp)
+                Spacer(Modifier.height(15.dp))
+                Heading(S.appName, size = 28)
             }
-        },
+        }
+        Column(Modifier.widthIn(max = 540.dp).fillMaxWidth().padding(23.dp)) {
+            Heading(S.welcomeTitle, size = 25)
+            Spacer(Modifier.height(12.dp))
+            Text(S.welcomeBody, fontSize = 15.sp, color = MUTED, lineHeight = 23.sp)
+            Spacer(Modifier.height(22.dp))
+            if (locating) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(S.finding)
+                }
+            } else {
+                Button(onClick = {
+                    if (LocationFinder.hasPermission(context)) locate()
+                    else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = R16) {
+                    Glyph(R.drawable.ic_target, 20)
+                    Spacer(Modifier.width(10.dp))
+                    Text(S.useMyLocation)
+                }
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(onClick = { picking = true }, shape = R16, border = BorderStroke(1.dp, FAINT2),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Glyph(R.drawable.ic_pin, 19)
+                    Spacer(Modifier.width(10.dp))
+                    Text(S.chooseMyCity)
+                }
+            }
+            problem?.let { Text(it, Modifier.padding(top = 10.dp), fontSize = 13.sp, color = AMBER) }
+            Text("${S.locationPrivacy} ${S.changeAnyTime}", Modifier.padding(top = 20.dp),
+                textAlign = TextAlign.Center, color = MUTED, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun BrandIcon(size: Dp) {
+    // Show the actual adaptive icon, including the device mask and night palette.
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = { context ->
+            android.widget.ImageView(context).apply { setImageResource(R.mipmap.ic_launcher) }
+        }, modifier = Modifier.size(size),
     )
+}
+
+@Composable
+private fun FullPage(
+    title: String, onDismiss: () -> Unit,
+    action: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = PAPER, contentColor = INK) {
+            Box(Modifier.safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 620.dp).fillMaxSize().padding(horizontal = 18.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onDismiss) {
+                            Glyph(R.drawable.ic_left, 22, label = LocalStr.current.close)
+                        }
+                        Heading(title, Modifier.weight(1f).padding(horizontal = 8.dp), 24)
+                        action()
+                    }
+                    content()
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -2708,7 +2013,13 @@ fun CityPicker(lang: Lang, onPick: (City) -> Unit, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var locating by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-    val results = remember(query) { Cities.search(query) }
+    val results = remember(query, lang) {
+        if (lang.rtl && query.isNotBlank()) {
+            (Cities.search(query) + Cities.all.filter {
+                Strings.cityName(lang, it.name).contains(query.trim())
+            }).distinct()
+        } else Cities.search(query)
+    }
 
     val askLocation = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -2724,14 +2035,15 @@ fun CityPicker(lang: Lang, onPick: (City) -> Unit, onDismiss: () -> Unit) {
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(S.close) } },
-        title = { Text(S.chooseCity, fontSize = 17.sp) },
-        text = {
-            Column {
-                TextButton(
+    FullPage(S.chooseCity, onDismiss) {
+        OutlinedTextField(
+            value = query, onValueChange = { query = it },
+            placeholder = { Text(S.searchCity) }, leadingIcon = { Glyph(R.drawable.ic_search, 20) },
+            singleLine = true, modifier = Modifier.fillMaxWidth(), shape = R16,
+        )
+        LazyColumn(Modifier.weight(1f)) {
+            item {
+                TextButton(modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     onClick = {
                         problem = null
                         if (LocationFinder.hasPermission(context)) {
@@ -2753,8 +2065,10 @@ fun CityPicker(lang: Lang, onPick: (City) -> Unit, onDismiss: () -> Unit) {
                     },
                     enabled = !locating,
                 ) {
+                    Glyph(R.drawable.ic_target, 20, GOLD)
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        if (locating) S.finding else "\u25CE  ${S.detectCity}",
+                        if (locating) S.finding else S.detectCity,
                         color = GOLD, fontSize = 13.sp,
                     )
                 }
@@ -2762,36 +2076,28 @@ fun CityPicker(lang: Lang, onPick: (City) -> Unit, onDismiss: () -> Unit) {
                     Text(it, fontSize = 11.5.sp, color = AMBER)
                     Spacer(Modifier.height(4.dp))
                 }
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it },
-                    placeholder = { Text(S.searchCity) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                LazyColumn(Modifier.height(340.dp)) {
-                    items(results) { c ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { onPick(c) }
-                                .padding(vertical = 12.dp)
-                        ) {
-                            Text(Strings.cityName(lang, c.name), Modifier.weight(1f),
-                                fontSize = 15.sp)
-                            Text(Strings.provinceName(lang, c.province), fontSize = 12.sp,
-                                color = MUTED)
-                        }
-                        HorizontalDivider(color = FAINT)
-                    }
-                    if (results.isEmpty()) {
-                        item {
-                            Text(S.noCityMatched,
-                                Modifier.padding(vertical = 16.dp),
-                                fontSize = 13.sp, color = MUTED)
-                        }
-                    }
+            }
+            items(results) { c ->
+                Row(
+                    Modifier.fillMaxWidth().background(CARD).clickable { onPick(c) }
+                        .padding(16.dp)
+                ) {
+                    Text(Strings.cityName(lang, c.name), Modifier.weight(1f),
+                        fontSize = 15.sp)
+                    Text(Strings.provinceName(lang, c.province), fontSize = 12.sp,
+                        color = MUTED)
+                }
+                HorizontalDivider(color = FAINT)
+            }
+            if (results.isEmpty()) {
+                item {
+                    Text(S.noCityMatched,
+                        Modifier.padding(vertical = 16.dp),
+                        fontSize = 13.sp, color = MUTED)
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -2814,56 +2120,32 @@ fun SettingsDialog(
 
     val blocked = !Notifications.allowed(context)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                Prefs.setPrayerAlerts(prefs, notifyPrayer)
-                Prefs.setQazaAlerts(prefs, notifyQaza)
-                Prefs.setCountMe(prefs, countMe)
-                onSave(current.copy(method = method, asr = asr), lang)
-                // The switches only take effect once the alarms are redrawn.
-                runCatching { Scheduler.armAll(context) }
-            }) { Text(S.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(S.cancel) } },
-        title = { Text(S.settings, fontSize = 17.sp) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-
-                SectionLabel(S.language)
+    FullPage(S.settings, onDismiss, action = {
+        Button(onClick = {
+            Prefs.setPrayerAlerts(prefs, notifyPrayer)
+            Prefs.setQazaAlerts(prefs, notifyQaza)
+            Prefs.setCountMe(prefs, countMe)
+            onSave(current.copy(method = method, asr = asr), lang)
+            // The switches only take effect once the alarms are redrawn.
+            runCatching { Scheduler.armAll(context) }
+        }, shape = R16) { Text(S.save) }
+    }) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            SectionLabel(S.language, R.drawable.ic_book)
+            Row(Modifier.fillMaxWidth().background(CARD, R16).padding(5.dp)) {
                 Lang.entries.forEach { l ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { lang = l }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = lang == l, onClick = { lang = l })
-                        Text(l.label, fontSize = 14.sp)
+                    val on = lang == l
+                    Box(Modifier.weight(1f).clip(R12).background(if (on) GREEN else Color.Transparent)
+                        .selectable(on, role = Role.RadioButton) { lang = l }.heightIn(min = 44.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text(l.label, fontFamily = if (l.rtl) Urdu else Sans,
+                            fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onPrimary else INK)
                     }
                 }
-
-                Spacer(Modifier.height(14.dp))
-                SectionLabel(S.backupSection)
-                Row(
-                    Modifier.fillMaxWidth().clickable { onOpenBackup() }
-                        .padding(vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        val on = Prefs.driveBackupOn(prefs)
-                        Text(
-                            if (on) "✓  ${S.backedUpTo} Google Drive" else S.backupOff,
-                            fontSize = 14.sp,
-                            color = if (on) GREEN else Color.Unspecified,
-                        )
-                        Text(S.backupTitle, fontSize = 10.5.sp, color = MUTED)
-                    }
-                    Text("›", fontSize = 20.sp, color = GOLD)
-                }
-
-                Spacer(Modifier.height(14.dp))
-                SectionLabel(S.notifications)
+            }
+            Spacer(Modifier.height(18.dp))
+            SectionLabel(S.notifications, R.drawable.ic_sound)
+            Column(Modifier.fillMaxWidth().background(CARD, R20).padding(16.dp)) {
                 if (blocked) {
                     // Every switch below is dead until Android's own
                     // permission is granted, so say so rather than letting
@@ -2877,9 +2159,10 @@ fun SettingsDialog(
                 SwitchRow(S.notifyPrayer, S.notifyPrayerHelp, notifyPrayer) {
                     notifyPrayer = it
                 }
+                HorizontalDivider(color = FAINT)
                 SwitchRow(S.notifyQaza, S.notifyQazaHelp, notifyQaza) { notifyQaza = it }
                 Spacer(Modifier.height(4.dp))
-                Text(S.exactAlarmsNote, fontSize = 10.5.sp, color = MUTED)
+                Text(S.exactAlarmsNote, fontSize = 12.sp, color = MUTED)
 
                 // Hidden entirely when counting was never set up, rather than
                 // offering a switch that does nothing.
@@ -2887,44 +2170,75 @@ fun SettingsDialog(
                     Spacer(Modifier.height(14.dp))
                     SwitchRow(S.countMe, S.countMeHelp, countMe) { countMe = it }
                 }
-
-                Spacer(Modifier.height(14.dp))
+            }
+            Spacer(Modifier.height(18.dp))
+            SectionLabel(S.calculation, R.drawable.ic_zuhr)
+            Column(Modifier.fillMaxWidth().background(CARD, R20).padding(16.dp)) {
                 SectionLabel(S.asrMethod)
                 AsrMethod.entries.forEach { a ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { asr = a }
+                        Modifier.fillMaxWidth().selectable(asr == a) { asr = a }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = asr == a, onClick = { asr = a })
+                        RadioButton(selected = asr == a, onClick = null, modifier = Modifier.padding(10.dp))
                         Text(a.label, fontSize = 14.sp)
                     }
                 }
-                Text(S.asrNote, fontSize = 11.sp, color = MUTED)
+                Text(S.asrNote, fontSize = 12.sp, color = MUTED)
 
                 Spacer(Modifier.height(14.dp))
                 SectionLabel(S.fajrIshaAngles)
                 CalcMethod.entries.forEach { m ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { method = m }
+                        Modifier.fillMaxWidth().selectable(method == m) { method = m }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = method == m, onClick = { method = m })
+                        RadioButton(selected = method == m, onClick = null, modifier = Modifier.padding(10.dp))
                         Text(m.label, fontSize = 13.sp)
                     }
                 }
-                Text(S.methodNote, fontSize = 11.sp, color = MUTED)
+                Text(S.methodNote, fontSize = 12.sp, color = MUTED)
             }
-        },
-    )
+            Spacer(Modifier.height(18.dp))
+            SectionLabel(S.backupSection, R.drawable.ic_cloud)
+            Panel(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpenBackup() }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        val on = Prefs.driveBackupOn(prefs)
+                        Text(
+                            if (on) "✓  ${S.backedUpTo} Google Drive" else S.backupOff,
+                            fontSize = 14.sp,
+                            color = if (on) GREEN else Color.Unspecified,
+                        )
+                        Text(S.backupTitle, fontSize = 12.sp, color = MUTED)
+                    }
+                    Glyph(R.drawable.ic_right, 20, GREEN)
+                }
+            }
+            Spacer(Modifier.height(30.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BrandIcon(42.dp)
+                Text(S.appName, Modifier.padding(horizontal = 12.dp), fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(text, fontSize = 10.sp, color = GOLD,
-        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-    Spacer(Modifier.height(4.dp))
+private fun SectionLabel(text: String, icon: Int? = null, color: Color = GREEN) {
+    Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        if (icon != null) Glyph(icon, 17, color)
+        Text(text.uppercase(java.util.Locale.ROOT), fontSize = if (rtl) 13.sp else 11.sp,
+            color = color, fontWeight = FontWeight.Bold, letterSpacing = if (rtl) 0.sp else 1.1.sp)
+    }
 }
 
 @Composable
@@ -2935,14 +2249,15 @@ private fun SwitchRow(
     onChange: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 54.dp).padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, fontSize = 14.sp)
-            Text(help, fontSize = 10.5.sp, color = MUTED)
+            Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(help, fontSize = 12.sp, color = MUTED)
         }
         Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

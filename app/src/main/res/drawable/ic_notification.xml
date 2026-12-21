@@ -1,23 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    Notification small icon.
-
-    Android draws the small icon as a flat silhouette: only the alpha channel
-    survives and every colour is replaced by the system tint. So this is pure
-    white on transparent, and the crescent is cut out with evenOdd rather than
-    drawn as two overlapping shapes, which would fill solid once tinted.
-
-    A crescent rather than the launcher's mosque: at 24dp a dome with minarets
-    collapses into a blob, while a crescent stays a crescent. The cutting
-    circle breaks clear through the outer edge, or the result is a ring.
--->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M12,3 a9,9 0 1,0 0,18 a9,9 0 1,0 0,-18 Z M15.2,3.4 a7.8,7.8 0 1,0 0,15.6 a7.8,7.8 0 1,0 0,-15.6 Z" />
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#FFFFFF" android:pathData="M50 10C38 23 18.5 24.5 18.5 48.5V64L27.5 68V49C27.5 34.5 40 31 50 22.5C60 31 72.5 34.5 72.5 49V56L81.5 53V48.5C81.5 24.5 62 23 50 10Z M32 57A18 18 0 0 1 68 55C60 57 54 60 48 63Q41 58.5 32 57Z M18.5 58C31 58 48 66 56 76C42 69 28 71 18.5 76Z M81.5 56C61.5 60 42 71 31 82L50 89C59 81 69 75 81.5 73Z" />
 </vector>

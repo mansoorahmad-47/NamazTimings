@@ -69,10 +69,14 @@ Azan is called at the start time, so the "starts at" column is your azan
 column. **Sehri and Iftar** are shown separately, with a small caution margin —
 three minutes before Subh Sadiq for Sehri, two minutes after sunset for Iftar.
 
-**The home screen leads with the prayer you are in**, when it becomes qaza, and
-a ring that empties as the time runs out, turning red in the last half hour.
-The next prayer sits below it. Between sunrise and Zuhr, when no fard prayer is
-due, it says so rather than inventing one.
+**The home screen leads with the current prayer and its countdown.** A progress
+bar shows how much of the window has elapsed. The countdown turns red during
+the last half hour if the prayer is still unmarked. The strip below shows the
+next time, and the timetable lists the azan and qaza times for all five prayers.
+
+The app follows your phone’s appearance setting. First Light features a
+sunlit Faisal Mosque in cream and jade. Blue Hour pairs a twilight mosque
+with deep teal and gold. Both use the same arch-and-sun app icon.
 
 **Notifications.** One when each prayer's time begins, and a warning fifteen
 minutes before a window closes — but only if you have not marked that prayer
@@ -81,9 +85,8 @@ switched off in Settings.
 
 **Tracking and streaks.** Tap a prayer to mark it prayed; tap again to undo.
 Unmarked prayers turn red once their time has passed. Your streak counts
-consecutive days on which all five were prayed, and your longest streak is
-shown beside it — with a star when the run you are on right now is the best you
-have had.
+consecutive days on which all five were prayed. Tap the streak card to see
+your current and longest streaks alongside the calendar.
 
 **A calendar for past days.** Tap the streak card to see a month at a time,
 each day coloured by how it went — green for all five, gold for a partial day —

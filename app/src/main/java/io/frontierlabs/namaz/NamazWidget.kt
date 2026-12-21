@@ -7,7 +7,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.util.TypedValue
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
@@ -100,8 +102,8 @@ class NamazWidget : AppWidgetProvider() {
         private const val OPEN_REQUEST_CODE = 952
 
         /** Below this height the streak row and the button are hidden. */
-        private const val MIN_HEIGHT_FOR_STATS = 100
-        private const val MIN_HEIGHT_FOR_BUTTON = 150
+        private const val MIN_HEIGHT_FOR_STATS = 118
+        private const val MIN_HEIGHT_FOR_BUTTON = 162
 
         /** Redraw every placed widget. Safe to call from anywhere, any thread. */
         fun refresh(context: Context) {
@@ -130,6 +132,14 @@ class NamazWidget : AppWidgetProvider() {
             val lang = Prefs.lang(prefs)
             val s = Strings.of(lang)
             val snap = snapshot(context)
+            views.setInt(R.id.w_root, "setLayoutDirection",
+                if (lang.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR)
+
+            // Let the launcher resolve the current theme when it reinflates the widget.
+            fun tint(view: Int, color: Int) {
+                if (Build.VERSION.SDK_INT >= 31) views.setColor(view, "setTextColor", color)
+                else views.setTextColor(view, context.getColor(color))
+            }
 
             // How much room this particular widget has right now.
             val height = runCatching {
@@ -137,13 +147,21 @@ class NamazWidget : AppWidgetProvider() {
                     .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
             }.getOrDefault(110)
 
+            val scaledHeight = height / context.resources.configuration.fontScale.coerceAtLeast(1f)
+            val compact = scaledHeight < 85
+            views.setTextViewTextSize(R.id.w_prayer, TypedValue.COMPLEX_UNIT_SP, if (compact) 15f else 19f)
+            views.setTextViewTextSize(R.id.w_left, TypedValue.COMPLEX_UNIT_SP, if (compact) 18f else 25f)
+            views.setViewVisibility(R.id.w_scene, if (compact) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.w_left, if (snap == null) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.w_left_label, if (snap == null) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.w_status, if (snap == null) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.w_window, if (compact && snap != null) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.w_hijri, if (scaledHeight >= 108) View.VISIBLE else View.GONE)
             if (snap == null) {
                 // No city yet, or something unreadable. Say so rather than
                 // drawing a confident but empty widget.
                 views.setTextViewText(R.id.w_prayer, s.appName)
                 views.setTextViewText(R.id.w_window, s.welcomeTitle)
-                views.setViewVisibility(R.id.w_left, View.GONE)
-                views.setViewVisibility(R.id.w_left_label, View.GONE)
                 views.setViewVisibility(R.id.w_stats, View.GONE)
                 views.setViewVisibility(R.id.w_mark, View.GONE)
                 views.setOnClickPendingIntent(R.id.w_root, openApp(context))
@@ -153,10 +171,7 @@ class NamazWidget : AppWidgetProvider() {
 
             val name = Strings.prayerName(lang, snap.prayer)
             views.setTextViewText(R.id.w_prayer, name)
-            views.setTextColor(
-                R.id.w_prayer,
-                context.getColor(if (snap.urgent) R.color.w_red else R.color.w_gold),
-            )
+            tint(R.id.w_prayer, if (snap.urgent && !snap.done) R.color.w_red else R.color.w_gold)
 
             views.setTextViewText(
                 R.id.w_window,
@@ -167,10 +182,7 @@ class NamazWidget : AppWidgetProvider() {
 
             // Marked / not marked, in the corner.
             views.setTextViewText(R.id.w_status, if (snap.done) "✓" else "○")
-            views.setTextColor(
-                R.id.w_status,
-                context.getColor(if (snap.done) R.color.w_green else R.color.w_muted),
-            )
+            tint(R.id.w_status, if (snap.done) R.color.w_green else R.color.w_text)
 
             // The countdown. Android ticks this itself, once a second, without
             // waking this app -- see the note at the top of the class.
@@ -181,17 +193,11 @@ class NamazWidget : AppWidgetProvider() {
                 null,
                 true,
             )
-            views.setTextColor(
-                R.id.w_left,
-                context.getColor(
-                    when {
-                        snap.done -> R.color.w_green
-                        snap.urgent -> R.color.w_red
-                        snap.current -> R.color.w_green
-                        else -> R.color.w_muted
-                    }
-                ),
-            )
+            tint(R.id.w_left, when {
+                snap.done -> R.color.w_green
+                snap.urgent -> R.color.w_red
+                else -> R.color.w_text
+            })
             views.setTextViewText(
                 R.id.w_left_label,
                 if (snap.current) s.left else s.beginsIn,
@@ -228,21 +234,18 @@ class NamazWidget : AppWidgetProvider() {
                 R.id.w_mark, "setBackgroundResource",
                 if (snap.done) R.drawable.widget_button_done else R.drawable.widget_button,
             )
-            views.setTextColor(
-                R.id.w_mark,
-                context.getColor(if (snap.done) R.color.w_green else R.color.w_ink),
-            )
+            tint(R.id.w_mark, if (snap.done) R.color.w_green else R.color.w_ink)
             views.setOnClickPendingIntent(R.id.w_mark, markIntent(context))
 
             // Hide what will not fit, smallest first.
             views.setViewVisibility(
                 R.id.w_stats,
-                if (height >= MIN_HEIGHT_FOR_STATS) View.VISIBLE
+                if (scaledHeight >= MIN_HEIGHT_FOR_STATS) View.VISIBLE
                 else View.GONE,
             )
             views.setViewVisibility(
                 R.id.w_mark,
-                if (height >= MIN_HEIGHT_FOR_BUTTON && canMark) View.VISIBLE
+                if (scaledHeight >= MIN_HEIGHT_FOR_BUTTON && canMark) View.VISIBLE
                 else View.GONE,
             )
 
@@ -319,30 +322,27 @@ class NamazWidget : AppWidgetProvider() {
                     done = done.contains(name),
                     doneCount = Tracker.completedCount(done),
                     streak = streak,
-                    // Seconds are not tracked anywhere in this app, so the
-                    // countdown is anchored to the start of the current
-                    // minute. It will read up to 59 seconds high, never low.
-                    remainingMs = left * 60_000L,
+                    remainingMs = left * 60_000L - now.second * 1_000L - now.nano / 1_000_000L,
                     urgent = left <= 30,
                     statuses = statuses,
                 )
             }
 
-            // Between sunrise and Zuhr nothing is due, so show what is next.
-            val (_, nextName, minsToNext) = PrayerTimes.nextPrayer(Clock(nowMinutes), t)
-            val nextStart = t.list().firstOrNull { it.first == nextName }?.second
-                ?: return null
-            val nextEnd = t.list().firstOrNull { it.first == nextName }?.third ?: nextStart
+            // In a gap, show the next opening on the correct calendar date.
+            val beforeFajr = pd.dayOffset < 0
+            val nextName = if (beforeFajr) "Fajr" else "Zuhr"
+            val nextStart = if (beforeFajr) todayFajr else t.zuhr
+            val minsToNext = Tracker.minutesUntil(Clock(nowMinutes), nextStart)
             Snapshot(
                 prayer = nextName,
                 start = nextStart,
-                end = nextEnd,
+                end = nextStart,
                 hijri = hijri,
                 current = false,
-                done = done.contains(nextName),
+                done = false,
                 doneCount = Tracker.completedCount(done),
                 streak = streak,
-                remainingMs = minsToNext * 60_000L,
+                remainingMs = minsToNext * 60_000L - now.second * 1_000L - now.nano / 1_000_000L,
                 urgent = false,
                 statuses = statuses,
             )

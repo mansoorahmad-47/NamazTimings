@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#091922</color>
+    <color name="card">#112631</color>
+    <color name="bar">#10232D</color>
+    <color name="active">#143239</color>
+    <color name="edge">#1ABAD8E3</color>
+    <color name="sky">#053042</color>
+    <color name="w_gold">#FFD18B</color>
+    <color name="w_green">#76DDC2</color>
+    <color name="w_red">#FF918C</color>
+    <color name="w_muted">#A0B4BF</color>
+    <color name="w_text">#F6F9FA</color>
+    <color name="w_ink">#062125</color>
+    <color name="w_faint">#5472929A</color>
+    <color name="widget_done">#103B3C</color>
+    <color name="icon_top">#0D5965</color>
+    <color name="icon_bottom">#041C2A</color>
+    <color name="arch_top">#C4FFE7</color>
+    <color name="arch_bottom">#59CEB3</color>
+    <color name="sun_top">#FFF0AE</color>
+    <color name="sun_bottom">#FFAC4C</color>
+    <color name="hill">#379E96</color>
+    <color name="widget_start">#FF052637</color>
+    <color name="widget_mid">#D9052637</color>
+    <color name="widget_end">#18052637</color>
+    <drawable name="prayer_scene">@drawable/twilight</drawable>
+</resources>

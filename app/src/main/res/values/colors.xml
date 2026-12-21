@@ -1,18 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    The palette, duplicated here for the home-screen widget.
-
-    The app's own colours live in MainActivity.kt as Compose Color values,
-    which XML layouts cannot reach. A widget is built from RemoteViews and
-    plain XML, so it needs them as resources. Keep the two in step.
--->
 <resources>
-    <color name="w_gold">#FFD9B45B</color>
-    <color name="w_gold_dim">#FF8C7433</color>
-    <color name="w_green">#FF4EC27F</color>
-    <color name="w_red">#FFE05555</color>
-    <color name="w_muted">#FF9AA3AF</color>
-    <color name="w_text">#FFECEFF4</color>
-    <color name="w_ink">#FF14161C</color>
-    <color name="w_faint">#33FFFFFF</color>
+    <color name="page">#F8F8F2</color>
+    <color name="card">#FFFEFA</color>
+    <color name="bar">#FFFEF9</color>
+    <color name="active">#E4F1E7</color>
+    <color name="edge">#18234C35</color>
+    <color name="sky">#FFF0D6</color>
+    <color name="w_gold">#965922</color>
+    <color name="w_green">#147556</color>
+    <color name="w_red">#AD302E</color>
+    <color name="w_muted">#5B7068</color>
+    <color name="w_text">#173E33</color>
+    <color name="w_ink">#FFFFFF</color>
+    <color name="w_faint">#445B7068</color>
+    <color name="widget_done">#D9EFDC</color>
+    <color name="icon_top">#FFF9E9</color>
+    <color name="icon_bottom">#FFEDC5</color>
+    <color name="arch_top">#2C8464</color>
+    <color name="arch_bottom">#074035</color>
+    <color name="sun_top">#FFCF60</color>
+    <color name="sun_bottom">#EF8D2C</color>
+    <color name="hill">#60A885</color>
+    <color name="widget_start">#FFFFF0D6</color>
+    <color name="widget_mid">#F2FFF0D6</color>
+    <color name="widget_end">#12FFF0D6</color>
+    <drawable name="prayer_scene">@drawable/dawn</drawable>
 </resources>
