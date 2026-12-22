@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 12,
-  "latestVersionName": "2.2",
+  "latestVersionCode": 13,
+  "latestVersionName": "2.3",
   "minSupportedVersionCode": 0,
-  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.2/NamazTimings.apk",
-  "notes": "Weekday labels, improved dialog layout, new Qibla guide and manual update check."
+  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.3/NamazTimings.apk",
+  "notes": "Quran and Hadith library, translation and Tafseer, complete Para reading, offline audio and Urdu voice."
 }
