@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import android.content.Context
@@ -159,15 +162,18 @@ fun AppRoot(
     // things that read them (the Hijri date, the banner) read them again.
     var remoteVersion by remember { mutableIntStateOf(0) }
 
-    // Fails open by design: any network or parsing problem leaves `update`
-    // null and the app fully usable. See UpdateCheck's documentation.
-    LaunchedEffect(needsSetup) {
+    // The startup check and Settings share one request. Keep the result
+    // available after the user dismisses an optional update.
+    var checkRequest by remember { mutableIntStateOf(0) }
+    var lastCheck by remember { mutableStateOf<UpdateDecision?>(null) }
+    LaunchedEffect(needsSetup, checkRequest) {
         // Not while the welcome screen is up: an update prompt on top of
         // "where are you?" on a first launch is bewildering.
         if (needsSetup) return@LaunchedEffect
         val decision = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             UpdateChecker.fetch(context)
         }
+        lastCheck = decision
         remoteVersion++
         runCatching { NamazWidget.refresh(context) }
         if (decision.action != UpdateAction.NONE) update = decision
@@ -318,6 +324,16 @@ fun AppRoot(
                 onSave = { st, l -> saveSettings(st); saveLang(l); showSettings = false },
                 onDismiss = { showSettings = false },
                 onOpenBackup = { showSettings = false; showBackup = true },
+                lastCheck = lastCheck,
+                onCheckForUpdates = {
+                    val result = lastCheck
+                    if (result != null && result.action != UpdateAction.NONE) {
+                        update = result
+                    } else if (result != null) {
+                        lastCheck = null
+                        checkRequest++
+                    }
+                },
             )
         }
         if (showBackup) {
@@ -934,16 +950,14 @@ fun QiblaScreen(city: City, lang: Lang) {
     val turn = trueHeading?.let { Qibla.turnFrom(it.toDouble(), qibla) }
     val aligned = turn != null && kotlin.math.abs(turn) <= 5.0
 
-    // The sun: the compass for phones without one, and a cross-check for
-    // phones whose compass is being pulled off by something metal nearby.
-    val clock = rememberTicker(30_000)
-    val epoch = clock.atZone(PK).toInstant().toEpochMilli()
-    val sun = remember(epoch, city) { Qibla.sunAt(epoch, city) }
-    val sunUp = sun.altitude > 2.0
-    val sunset = remember(clock.toLocalDate(), city) { Qibla.sunsetAzimuth(epoch, city.lat) }
-    // With no compass and the sun up, the dial is drawn sun-up instead of
-    // north-up, so it matches what you see when you face the sun.
-    val sunDial = !compass.available && sunUp
+    var useGuide by remember { mutableStateOf(!compass.available) }
+    LaunchedEffect(compass.available) {
+        if (!compass.available) useGuide = true
+    }
+    if (useGuide || !compass.available) {
+        QiblaGuide(city, lang, qibla, distance, compass.available) { useGuide = false }
+        return
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -956,58 +970,16 @@ fun QiblaScreen(city: City, lang: Lang) {
 
         Spacer(Modifier.height(22.dp))
 
-        // The dial turns with the phone; the needle stays pointing at the Qibla.
-        Box(contentAlignment = Alignment.Center) {
-            CompassDial(
-                headingTrue = when {
-                    trueHeading != null -> trueHeading
-                    sunDial -> sun.azimuth.toFloat()
-                    else -> 0f
-                },
-                qiblaBearing = qibla.toFloat(),
-                live = trueHeading != null || sunDial,
-                aligned = aligned,
-                sunAtTop = trueHeading == null && sunDial,
-            )
+        if (trueHeading == null) {
+            Box(Modifier.height(180.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = GREEN)
+            }
+        } else {
+            CompassDial(trueHeading, qibla.toFloat(), aligned)
         }
-
         Spacer(Modifier.height(18.dp))
 
         when {
-            !compass.available -> {
-                val context = LocalContext.current
-                Panel(fill = CARD, stroke = FAINT) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(S.noCompass, fontWeight = FontWeight.SemiBold,
-                            color = AMBER, fontSize = 14.sp)
-                        Spacer(Modifier.height(6.dp))
-                        Text(S.noCompassHelp, fontSize = 13.sp)
-                        Spacer(Modifier.height(12.dp))
-                        SunGuide(qibla, sun, sunUp, sunset)
-                        Spacer(Modifier.height(14.dp))
-                        HorizontalDivider(color = FAINT)
-                        Spacer(Modifier.height(10.dp))
-                        // Google's finder draws the line on a satellite map,
-                        // so it works without a compass as long as there is
-                        // a connection.
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW,
-                                            Uri.parse("https://qiblafinder.withgoogle.com/"))
-                                    )
-                                }
-                            },
-                            border = BorderStroke(1.dp, GOLD_DIM),
-                        ) { Text(S.onlineFinder, color = GOLD) }
-                        Spacer(Modifier.height(4.dp))
-                        Text(S.onlineFinderHelp, fontSize = 11.sp, color = MUTED)
-                    }
-                }
-            }
-            // A compass exists but has not sent its first reading yet.
-            trueHeading == null -> {}
             aligned -> Box(
                 Modifier
                     .clip(CircleShape)
@@ -1025,32 +997,26 @@ fun QiblaScreen(city: City, lang: Lang) {
                     fontWeight = FontWeight.SemiBold, color = GOLD)
         }
 
-        // Compass tips only mean something on a phone that has one; there the
-        // sun is offered too, as a check when the needle seems off.
-        if (compass.available) {
-            Spacer(Modifier.height(22.dp))
-
-            Panel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    SectionLabel(S.accurateReading, R.drawable.ic_qibla)
-                    Spacer(Modifier.height(10.dp))
-                    Text(S.holdFlat, fontSize = 13.sp)
-                    Spacer(Modifier.height(5.dp))
-                    Text(S.awayFromMetal, fontSize = 13.sp)
-                    Spacer(Modifier.height(5.dp))
-                    Text(S.figureEight, fontSize = 13.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Text("${S.declinationNote} ${"%.1f".format(declination)}°.",
-                        fontSize = 11.sp, color = MUTED)
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Panel(Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    SunGuide(qibla, sun, sunUp, sunset)
-                }
+        Spacer(Modifier.height(12.dp))
+        FinderButton(lang)
+        OutlinedButton(onClick = { useGuide = true }) {
+            Glyph(R.drawable.ic_zuhr, 20, GREEN)
+            Spacer(Modifier.width(8.dp))
+            Text(S.pictureGuide)
+        }
+        Spacer(Modifier.height(14.dp))
+        Panel(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                SectionLabel(S.accurateReading, R.drawable.ic_qibla)
+                Spacer(Modifier.height(10.dp))
+                Text(S.holdFlat, fontSize = 13.sp)
+                Spacer(Modifier.height(5.dp))
+                Text(S.awayFromMetal, fontSize = 13.sp)
+                Spacer(Modifier.height(5.dp))
+                Text(S.figureEight, fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                Text("${S.declinationNote} ${"%.1f".format(declination)}°.",
+                    fontSize = 11.sp, color = MUTED)
             }
         }
 
@@ -1060,51 +1026,14 @@ fun QiblaScreen(city: City, lang: Lang) {
     }
 }
 
-/**
- * Finding the Qibla from the sun: face it and turn, or after sunset, face
- * where it went down and turn. Needs no sensor and no connection.
- */
-@Composable
-private fun SunGuide(qibla: Double, sun: Qibla.Sun, sunUp: Boolean, sunsetAzimuth: Double) {
-    val S = LocalStr.current
-    fun turnText(from: Double): String {
-        val t = Qibla.turnFrom(from, qibla)
-        return if (t >= 0) "${S.turnRight} ${Math.round(t)}°"
-        else "${S.turnLeft} ${Math.round(-t)}°"
-    }
-
-    SectionLabel(S.useTheSun, R.drawable.ic_zuhr)
-    Spacer(Modifier.height(8.dp))
-    if (sunUp) {
-        Text(S.faceTheSun, fontSize = 13.sp)
-        Text(turnText(sun.azimuth), fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold, color = GOLD)
-        Spacer(Modifier.height(6.dp))
-        Text(S.sunDialNote, fontSize = 11.sp, color = MUTED)
-    } else {
-        Text(S.sunIsDown, fontSize = 13.sp)
-        Text(turnText(sunsetAzimuth), fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold, color = GOLD)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "${S.fromSunset} ${Math.round(sunsetAzimuth)}°  " +
-                Qibla.compassPoint(sunsetAzimuth),
-            fontSize = 11.sp, color = MUTED,
-        )
-    }
-}
-
 @Composable
 fun CompassDial(
     headingTrue: Float,
     qiblaBearing: Float,
-    live: Boolean,
     aligned: Boolean,
-    sunAtTop: Boolean = false,
+    simpleArrow: Boolean = false,
 ) {
-    // Rotating the whole dial by -heading keeps north pointing at real north,
-    // so the Qibla needle sits where you must physically turn to.
-    val needle = if (live) qiblaBearing - headingTrue else qiblaBearing
+    val needle = qiblaBearing - headingTrue
     val gold = GOLD
     val green = GREEN
     val face = CARD
@@ -1129,7 +1058,7 @@ fun CompassDial(
             drawCircle(face, 149f, c)
             drawCircle(line, 149f, c, style = Stroke(1f))
             drawCircle(gold.copy(alpha = .35f), 141f, c, style = Stroke(1f))
-            rotate(if (live) -headingTrue else 0f, c) {
+            rotate(-headingTrue, c) {
                 repeat(120) { i ->
                     rotate(i * 3f, c) {
                         val major = i % 10 == 0
@@ -1137,7 +1066,7 @@ fun CompassDial(
                         drawLine(if (major) gold else marks.copy(alpha = .65f),
                             Offset(160f, 25f), Offset(160f, 25f + len),
                             if (i % 5 == 0) 1.8f else 1.1f, StrokeCap.Round)
-                        if (i % 30 == 0) {
+                        if (!simpleArrow && i % 30 == 0) {
                             type.color = (if (i == 0) north else ink).toArgb()
                             drawContext.canvas.nativeCanvas.drawText("NESW"[i / 30].toString(), 160f, 56f, type)
                         }
@@ -1157,25 +1086,34 @@ fun CompassDial(
                 rotate(45f * i, c) { drawPath(petal, gold.copy(alpha = .24f), style = Stroke(1f)) }
             }
             rotate(needle, c) {
-                val tip = Path().apply {
-                    moveTo(160f, 64f)
-                    lineTo(143f, 160f)
-                    lineTo(177f, 160f)
-                    close()
+                if (simpleArrow) {
+                    // One unmistakable arrowhead, with no opposing compass tail.
+                    val arrow = if (aligned) green else gold
+                    drawLine(arrow, c, Offset(160f, 64f), 17f, StrokeCap.Round)
+                    for (x in listOf(125f, 195f)) {
+                        drawLine(arrow, Offset(x, 100f), Offset(160f, 63f), 17f, StrokeCap.Round)
+                    }
+                } else {
+                    val tip = Path().apply {
+                        moveTo(160f, 64f)
+                        lineTo(143f, 160f)
+                        lineTo(177f, 160f)
+                        close()
+                    }
+                    drawPath(tip, gold)
+                    drawPath(Path().apply {
+                        moveTo(160f, 64f)
+                        lineTo(143f, 160f)
+                        lineTo(160f, 160f)
+                        close()
+                    }, Color.White.copy(alpha = .37f))
+                    drawPath(Path().apply {
+                        moveTo(143f, 160f)
+                        lineTo(177f, 160f)
+                        lineTo(160f, 232f)
+                        close()
+                    }, green)
                 }
-                drawPath(tip, gold)
-                drawPath(Path().apply {
-                    moveTo(160f, 64f)
-                    lineTo(143f, 160f)
-                    lineTo(160f, 160f)
-                    close()
-                }, Color.White.copy(alpha = .37f))
-                drawPath(Path().apply {
-                    moveTo(143f, 160f)
-                    lineTo(177f, 160f)
-                    lineTo(160f, 232f)
-                    close()
-                }, green)
                 val marker = Offset(160f, 21f)
                 drawCircle(centerFill, 19f, marker)
                 drawCircle(Color(0xFFFFD18B), 16f, marker)
@@ -1199,15 +1137,6 @@ fun CompassDial(
             drawCircle(centerFill, 13f, c)
             drawCircle(if (aligned) green else gold, 13f, c, style = Stroke(3f))
             drawCircle(gold, 5f, c)
-            if (sunAtTop) {
-                val sun = Offset(160f, 75f)
-                drawCircle(gold, 6f, sun)
-                repeat(8) { i ->
-                    rotate(i * 45f, sun) {
-                        drawLine(gold, Offset(160f, 65f), Offset(160f, 62f), 2f, StrokeCap.Round)
-                    }
-                }
-            }
         }
     }
 }
@@ -2018,7 +1947,7 @@ private fun BrandIcon(size: Dp) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FullPage(
+internal fun FullPage(
     title: String, onDismiss: () -> Unit,
     action: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
@@ -2156,6 +2085,8 @@ fun SettingsDialog(
     onSave: (Settings, Lang) -> Unit,
     onDismiss: () -> Unit,
     onOpenBackup: () -> Unit,
+    lastCheck: UpdateDecision?,
+    onCheckForUpdates: () -> Unit,
 ) {
     val S = LocalStr.current
     val context = LocalContext.current
@@ -2286,6 +2217,8 @@ fun SettingsDialog(
                     Glyph(R.drawable.ic_right, 20, GREEN)
                 }
             }
+            Spacer(Modifier.height(18.dp))
+            AppUpdateSection(lastCheck, onCheckForUpdates)
             Spacer(Modifier.height(30.dp))
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
@@ -2296,6 +2229,65 @@ fun SettingsDialog(
                 Text(S.appName, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun AppUpdateSection(result: UpdateDecision?, onCheck: () -> Unit) {
+    val S = LocalStr.current
+    val context = LocalContext.current
+    val version = remember(context) {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }
+    val checking = result == null
+    val available = result != null && result.action != UpdateAction.NONE
+    val failed = result != null && result.info == null
+    // A cached response can arrive before the spinner has drawn a frame.
+    var tapped by remember { mutableStateOf(false) }
+    LaunchedEffect(tapped, checking) {
+        if (tapped && !checking) {
+            kotlinx.coroutines.delay(2500)
+            tapped = false
+        }
+    }
+    val confirmed = tapped && !checking && !failed && !available
+    SectionLabel(S.appUpdates, R.drawable.ic_update)
+    Panel(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
+                .clickable(enabled = !checking, role = Role.Button) {
+                    tapped = !available
+                    onCheck()
+                }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                val title = when {
+                    checking -> S.checkingForUpdates
+                    available -> "${S.updateAvailable} · ${result?.info?.latestVersionName}"
+                    confirmed -> S.upToDate
+                    else -> S.checkForUpdates
+                }
+                Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (confirmed) GREEN else INK)
+                val status = when {
+                    failed -> S.updateCheckFailed
+                    checking || available || confirmed -> null
+                    else -> S.upToDate
+                }
+                val installed = version?.let { "${S.currentVersion} $it" }
+                Text(listOfNotNull(installed, status).joinToString(" · "),
+                    fontSize = 12.sp, color = if (failed) AMBER else MUTED)
+            }
+            if (checking) {
+                CircularProgressIndicator(Modifier.size(20.dp), color = GREEN, strokeWidth = 2.dp)
+            } else if (confirmed) {
+                Glyph(R.drawable.ic_check, 22, GREEN)
+            } else {
+                Glyph(if (available) R.drawable.ic_right else R.drawable.ic_update, 20, GREEN)
+            }
         }
     }
 }

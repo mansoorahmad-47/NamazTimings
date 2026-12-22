@@ -270,6 +270,18 @@ fun main() {
         "$bIsb vs $bKhi")
 
     println("\n-- the sun, for phones with no compass --")
+    check("a morning shadow points west", Qibla.Sun(90.0, 25.0).shadowBearing() == 270.0)
+    check("a southwest sun casts a northeast shadow", Qibla.Sun(225.0, 40.0).shadowBearing() == 45.0)
+    check("no shadow at night or directly overhead", listOf(-20.0, 0.0, 90.0).all {
+        Qibla.Sun(80.0, it).shadowBearing() == null
+    })
+    check("no motion sensor keeps the aligned bearing fixed",
+        Qibla.Alignment(263.0, null).heading(120.0) == 263.0)
+    check("relative rotation crosses north in either direction",
+        Qibla.Alignment(355.0, 350.0).heading(5.0) == 10.0 &&
+            Qibla.Alignment(5.0, 10.0).heading(355.0) == 350.0)
+    check("turning toward the Kaaba brings the arrow to the top",
+        Qibla.turnFrom(Qibla.Alignment(90.0, 30.0).heading(195.0), 255.0) == 0.0)
     // 22 September 2026, the equinox, scanned minute by minute in UTC.
     val eqDay = java.time.LocalDate.of(2026, 9, 22).atStartOfDay(java.time.ZoneOffset.UTC)
         .toInstant().toEpochMilli()
@@ -524,6 +536,10 @@ fun main() {
         UpdateCheck.check(4, good).action == UpdateAction.OPTIONAL)
     check("current version needs nothing",
         UpdateCheck.check(5, good).action == UpdateAction.NONE)
+    check("a successful check includes release details even when up to date",
+        UpdateCheck.check(5, good).info?.latestVersionName == "1.4")
+    check("a failed check is distinguishable from being up to date",
+        listOf(null, "", "<html>404</html>").all { UpdateCheck.check(5, it).info == null })
     check("a newer build than published needs nothing",
         UpdateCheck.check(9, good).action == UpdateAction.NONE)
 

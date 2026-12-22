@@ -135,10 +135,20 @@ Follow the announcement and set it to match.
 with a live needle. Magnetic declination is corrected for, so the needle points
 at true Qibla rather than a couple of degrees off. Phones without a gyroscope
 fall back to the plain accelerometer and magnetometer. On phones with no
-compass sensor at all, the app finds the Qibla from the sun instead — "face the
-sun, then turn right 42°", or after dark, from where the sun set — worked out
-offline from the time and your city, with a link to Google's online Qibla
-Finder as a last resort.
+compass sensor, a picture guide opens automatically. Hold the phone flat and
+point its top along your shadow, or toward the place where the sun set
+after dark. Tap **I'm lined up**. The guide uses the selected city and time
+to point an arrow toward the Kaaba. Accuracy depends on that initial alignment.
+Phones with a working game rotation sensor track the turn for up to a minute
+and vibrate when aligned if haptics are enabled. Otherwise, keep the phone
+still and follow the fixed arrow. Tap the speaker for spoken prompts if an
+offline voice is installed in the app's language.
+
+**Google Qibla Finder.** Tap the camera button on either Qibla screen to
+open Google's website inside the app. It needs internet and asks for camera
+and approximate location access. The camera overlay depends on your phone's
+sensors and Android WebView. If you see a map, you can adjust the pin. Use the
+external link button to try your browser, or go back to the offline guide.
 
 **English and Urdu.** Switch in Settings. The whole interface flips to
 right-to-left in Urdu, including prayer names, month names, all 66 city names
@@ -172,7 +182,7 @@ horizon for both, the standard across Pakistan. Muslim World League, ISNA,
 Egyptian and Umm al-Qura are also available if your mosque follows one of
 those.
 
-The calculation is covered by 272 automatic tests that run on every build,
+The app has 292 automated checks that run on every build,
 including the ones that actually catch mistakes: day length on the equinox must
 be 12h 07m at every latitude, sunrise and sunset must be symmetric about solar
 noon, prayer order must hold for all 66 cities across all 12 months, Isha must
@@ -202,14 +212,15 @@ Ramadan. Calculated times are a reference, not a ruling.
 
 ## What it asks for, and why
 
-Four permissions, and the app is useful even if you refuse three of them.
+The prayer timetable works without camera or location access.
 
 | Permission | What it is for |
 | --- | --- |
 | Notifications | Prayer time alerts and qaza warnings. Refuse it and everything still works, silently. |
-| Location *(coarse)* | Only to pick the nearest city from the list, and only if you tap "Use my location". Choose your city by hand instead and this is never asked. |
+| Location *(coarse)* | Optional nearest-city lookup and, with separate permission, Google's Qibla Finder. |
+| Camera | Optional live view on Google's Qibla Finder website. |
 | Alarms & reminders | So a prayer alert arrives at the prayer time rather than twenty minutes later. |
-| Internet | Only to check whether a newer version exists, and to download it. Prayer times never need it. |
+| Internet | Updates, optional Google Drive backup and the optional online Qibla Finder. Prayer times never need it. |
 | Install apps | So the app can install its own updates. Android asks you once; it can only ever install this app. |
 
 **There is no account, no analytics company, no advertising, and no server
@@ -233,9 +244,13 @@ update feed supplies the latest version and optional announcements.
 
 ## Updates
 
-You do not have to check for them, and you do not have to visit any website.
-The app asks once a day whether a newer version exists, downloads it itself,
-and hands it to Android's installer. Your streaks and settings are kept.
+Open **Settings → App updates → Check for updates** to see your installed
+version and check for a new release. If you dismiss an optional update,
+tap **Update available** in the same place to open it again.
+
+The app also checks at startup and once a day in the background. It downloads
+new releases and hands them to Android's installer. Your streaks and settings
+are kept.
 
 - **The first time**, Android asks you to allow Namaz Timings to install
   updates ("Install unknown apps"). Switch it on once and it is remembered.
@@ -323,7 +338,7 @@ app/src/main/java/io/frontierlabs/namaz/
   UpdateReceiver.kt     the daily new-version check
   SelfUpdate.kt         download and install updates in-app
   DriveBackup.kt        optional streak backup to the user's Google Drive
-tests/Test.kt           272 tests, runnable on a plain JVM
+tests/Test.kt           292 tests, runnable on a plain JVM
 ```
 
 **Releasing a new version.** Bump `versionCode` and `versionName` in

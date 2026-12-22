@@ -87,13 +87,23 @@ object Qibla {
     // --- finding the Qibla without a compass -------------------------------
     //
     // Plenty of cheaper phones have no magnetometer at all. For them the sun
-    // is the compass: where it stands at this moment is known exactly from
-    // the date, the time and the city, with no sensor and no internet. Face
-    // the sun, turn by the difference, and you face the Qibla -- the method
-    // people used long before phones.
+    // is the compass: where it stands at this moment is known from
+    // the date, the time and the city, with no sensor and no internet.
 
     /** Where the sun is in the sky: [azimuth] from true north, [altitude] above the horizon. */
-    data class Sun(val azimuth: Double, val altitude: Double)
+    data class Sun(val azimuth: Double, val altitude: Double) {
+        /** A shadow extends away from the sun. Near the zenith it is too short to use. */
+        fun shadowBearing(): Double? =
+            if (altitude in 2.0..85.0) (azimuth + 180.0) % 360.0 else null
+    }
+
+    /** Game rotation has an arbitrary zero. Only its change since alignment is useful. */
+    data class Alignment(val reference: Double, val initialYaw: Double?) {
+        fun heading(yaw: Double?): Double {
+            if (initialYaw == null || yaw == null) return reference
+            return (reference + turnFrom(initialYaw, yaw) + 360.0) % 360.0
+        }
+    }
 
     /**
      * The sun's position at [epochMillis] (UTC) seen from [lat], [lon].
