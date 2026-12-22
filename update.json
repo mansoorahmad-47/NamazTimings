@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 11,
-  "latestVersionName": "2.1",
+  "latestVersionCode": 12,
+  "latestVersionName": "2.2",
   "minSupportedVersionCode": 0,
-  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.1/NamazTimings.apk",
-  "notes": "Light, dark, or system theme; fixed the Settings logo and removed phone counting."
+  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.2/NamazTimings.apk",
+  "notes": "Weekday labels, improved dialog layout, new Qibla guide and manual update check."
 }
