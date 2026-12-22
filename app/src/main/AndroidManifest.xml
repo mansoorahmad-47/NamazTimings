@@ -9,6 +9,8 @@
     <!-- Updates, optional Drive backup and Google's online Qibla Finder.
          Prayer times and the picture guide still work offline. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- JobScheduler checks this when scheduling an online Drive backup on Android 14+. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- The app installing its own updates (see SelfUpdate.kt). Android still
          asks the user once, in its own settings, before this does anything,

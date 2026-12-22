@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import android.app.job.JobInfo
+import android.app.job.JobScheduler
 import android.content.Context
 import android.os.Bundle
 import io.frontierlabs.namaz.core.Backup
@@ -29,6 +30,10 @@ class LibraryChecks : Instrumentation() {
 
     override fun onStart() {
         val result = runCatching {
+            if (readerMode=="backup") {
+                checkBackupScheduling()
+                return@runCatching
+            }
             val db = Library.open(targetContext)
             check(db.chapters.size == 114 && db.paras.size == 30 && db.names.size == 99)
             check(Places.countries(targetContext,Lang.EN).size>200)
@@ -103,6 +108,8 @@ class LibraryChecks : Instrumentation() {
                 targetContext.deleteSharedPreferences(name)
             }
             val job = BackupJob.dailyJob(targetContext)
+            check(targetContext.checkSelfPermission(android.Manifest.permission.ACCESS_NETWORK_STATE) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED)
             check(job.isPersisted && job.isPeriodic && job.intervalMillis == 86_400_000L)
             check(job.networkType == JobInfo.NETWORK_TYPE_ANY)
             if (targetContext.packageName.endsWith(".readerqa")) {
@@ -111,7 +118,30 @@ class LibraryChecks : Instrumentation() {
         }
         finish(if (result.isSuccess) Activity.RESULT_OK else Activity.RESULT_CANCELED,
             Bundle().apply { putString("stream", result.exceptionOrNull()?.stackTraceToString()
-                ?: "Library, search, progress restore and daily job checks passed.") })
+                ?: if (readerMode=="backup") "Drive backup scheduling checks passed."
+                   else "Library, search, progress restore and daily job checks passed.") })
+    }
+
+    // Only exercise Android's real scheduler in an isolated install. The worker
+    // checks the app preferences, where Drive stays disabled throughout.
+    private fun checkBackupScheduling() {
+        val context = targetContext
+        check(context.packageName.endsWith(".setupqa"))
+        check(!Prefs.driveBackupOn(Prefs.get(context)))
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        val daily = BackupJob.dailyJob(context)
+        check(BackupJob.updateSchedule(context, enabled = false))
+        try {
+            check(BackupJob.updateSchedule(context, enabled = true))
+            check(BackupJob.updateSchedule(context, enabled = true))
+            val registered = checkNotNull(scheduler.getPendingJob(daily.id))
+            check(registered.isPersisted && registered.isPeriodic)
+            check(registered.networkType == JobInfo.NETWORK_TYPE_ANY)
+            check(BackupJob.scheduleChanges(context))
+        } finally {
+            check(BackupJob.updateSchedule(context, enabled = false))
+        }
+        check(scheduler.allPendingJobs.none { it.service == daily.service })
     }
     /** Real single-verse downloads in the isolated QA app only. */
     private fun audioSmoke(db:Library) {

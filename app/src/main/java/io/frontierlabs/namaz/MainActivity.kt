@@ -224,7 +224,7 @@ fun AppRoot(
     // Bumped when a backup restore has rewritten marked prayers, so the
     // Today screen reads them again instead of showing what it had.
     var dataVersion by remember { mutableIntStateOf(0) }
-    var showBackup by remember { mutableStateOf(false) }
+    var showBackup by rememberSaveable { mutableStateOf(false) }
     var nudgeTick by remember { mutableIntStateOf(0) }
     val showNudge = remember(dataVersion, nudgeTick, tab, needsSetup) {
         !needsSetup && tab == 0 &&
@@ -1624,12 +1624,14 @@ fun BackupDialog(
             on = true
             needsSignIn = false
             Prefs.setDriveBackupOn(prefs, true)
-            BackupJob.ensureDaily(context)
+            val scheduled = BackupJob.ensureDaily(context)
             last = Prefs.lastBackup(prefs)
             account = Prefs.backupAccount(prefs)
-            message = if (outcome.restoredDays > 0)
-                "${outcome.restoredDays} ${S.restoredDays}" else null
-            messageIsError = false
+            message = buildList {
+                add(if (scheduled) S.backupSaved else S.backupScheduleFailed)
+                if (outcome.restoredDays > 0) add("${outcome.restoredDays} ${S.restoredDays}")
+            }.joinToString("\n")
+            messageIsError = !scheduled
             onRestored()
         } else {
             // Signed in, but Drive said no. The detail ("list failed: 403")

@@ -285,27 +285,48 @@ class BackupJob : JobService() {
                 .setPersisted(true)
                 .build()
 
-        fun ensureDaily(context: Context) {
-            val js = context.getSystemService(JobScheduler::class.java) ?: return
-            if (!Prefs.driveBackupOn(Prefs.get(context))) {
-                js.cancel(DAILY_ID)
-                js.cancel(JOB_ID)
-            } else if (js.getPendingJob(DAILY_ID) == null) {
-                js.schedule(dailyJob(context))
+        // A successful upload and scheduling the next one are independent.
+        // Android may reject a job even when the upload just succeeded.
+        private inline fun withScheduler(context: Context, action: (JobScheduler) -> Boolean): Boolean {
+            return try {
+                val scheduler = context.getSystemService(JobScheduler::class.java) ?: return false
+                action(scheduler)
+            } catch (e: RuntimeException) {
+                android.util.Log.w("BackupJob", "Could not update backup schedule", e)
+                false
             }
         }
+
+        fun ensureDaily(context: Context): Boolean =
+            updateSchedule(context, Prefs.driveBackupOn(Prefs.get(context)))
+
+        internal fun updateSchedule(context: Context, enabled: Boolean): Boolean =
+            withScheduler(context) { js ->
+                if (enabled) {
+                    js.getPendingJob(DAILY_ID) != null ||
+                        js.schedule(dailyJob(context)) == JobScheduler.RESULT_SUCCESS
+                } else {
+                    js.cancel(DAILY_ID)
+                    js.cancel(JOB_ID)
+                    true
+                }
+            }
 
         /** Cheap to call often: does nothing unless backup is on and something changed. */
         fun scheduleIfNeeded(context: Context) {
             val prefs = Prefs.get(context)
             if (!Prefs.driveBackupOn(prefs) ||
                 (Prefs.backupDirty(prefs).isEmpty() && !prefs.getBoolean("libraryDirty", false))) return
-            val js = context.getSystemService(JobScheduler::class.java) ?: return
-            val job = JobInfo.Builder(JOB_ID, ComponentName(context, BackupJob::class.java))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setBackoffCriteria(15 * 60_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
-                .build()
-            runCatching { js.schedule(job) }
+            scheduleChanges(context)
         }
+
+        internal fun scheduleChanges(context: Context): Boolean =
+            withScheduler(context) { js ->
+                val job = JobInfo.Builder(JOB_ID, ComponentName(context, BackupJob::class.java))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setBackoffCriteria(15 * 60_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                    .build()
+                js.schedule(job) == JobScheduler.RESULT_SUCCESS
+            }
     }
 }
