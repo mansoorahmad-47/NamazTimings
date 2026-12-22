@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 14,
-  "latestVersionName": "2.4",
+  "latestVersionCode": 15,
+  "latestVersionName": "2.4.1",
   "minSupportedVersionCode": 0,
-  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.4/NamazTimings.apk",
-  "notes": "Worldwide locations, guided setup, Quran playback improvements, downloadable Urdu voice, names and Quran streaks."
+  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.4.1/NamazTimings.apk",
+  "notes": "Fixes the Google Drive backup crash and lets the live camera view start automatically in Google Qibla Finder after you allow camera access."
 }
