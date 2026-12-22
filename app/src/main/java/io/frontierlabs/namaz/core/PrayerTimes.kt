@@ -372,7 +372,22 @@ object PrayerTimes {
 
     fun forDate(
         year: Int, month: Int, day: Int, city: City, settings: Settings = Settings(),
-    ): DayTimes = forDate(year, month, day, city.lat, city.lon, city.timezone, settings)
+    ): DayTimes {
+        val date=java.time.LocalDate.of(year,month,day)
+        val offset=city.offset(date)
+        val times=forDate(year,month,day,city.lat,city.lon,offset,settings)
+        // The wall-clock offset can change overnight or during the day.
+        fun local(clock:Clock, d:java.time.LocalDate=date):Clock {
+            val instant=d.atStartOfDay().plusMinutes(clock.minutes.toLong())
+                .toInstant(java.time.ZoneOffset.ofTotalSeconds((offset*3600).toInt()))
+            val time=instant.atZone(city.zone)
+            return Clock(time.hour*60+time.minute)
+        }
+        if(city.zone.rules.isFixedOffset || city.zoneName=="Asia/Karachi") return times
+        return times.copy(fajr=local(times.fajr),sunrise=local(times.sunrise),zuhr=local(times.zuhr),
+            asr=local(times.asr),maghrib=local(times.maghrib),isha=local(times.isha),
+            nextFajr=local(times.nextFajr,date.plusDays(1)))
+    }
 
     /** Every day of a month, for the timetable view. */
     fun forMonth(

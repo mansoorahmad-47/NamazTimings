@@ -57,11 +57,10 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
     val tr=if(study) edition else 0
     val source=tafsir
     val translationUrdu=QuranReading.urdu(source)
-    val translationVoice=QuranReading.passageVoice(this.translationVoice,para)
-    val wholeRecording=QuranReading.fullRecording(translationVoice)
-    val ayahVoice=QuranReading.ayahVoice(translationVoice)
+    val ayahVoice=translationVoice
+    var selected by rememberSaveable(passage) { mutableIntStateOf(safeInitial) }
+    var pendingVoice by remember { mutableStateOf<Pair<Verse,Boolean>?>(null) }
     var buffering by remember {mutableStateOf(false)}
-    var recordingFailed by remember {mutableStateOf(false)}
     val context=LocalContext.current.applicationContext
     val browser=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -103,30 +102,53 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
         } catch(e:CancellationException){ throw e } catch(_:Exception){ problem=true }
         finally {loading=false}
     }
+    fun record(ids:IntRange) {
+        ReadingStore.markPassed(prefs,study,ids)
+        if(!study) QuranStreak.record(context,ids)
+    }
     if(!preview && list.isNotEmpty()) {
         LaunchedEffect(passage,state,tr) {
             set(if(study) "studyMode" else "readingMode",if(para) 1 else 0)
             var previous: Int? = null
             snapshotFlow {
                 val info=state.layoutInfo
-                val footerVisible=info.visibleItemsInfo.any { it.index==list.size }
                 if(info.totalItemsCount<list.size+1) null
-                else Triple(state.firstVisibleItemIndex,state.isScrollInProgress,footerVisible)
+                else state.firstVisibleItemIndex to state.isScrollInProgress
             }.collect { observation ->
-                val (idx,moving,atEnd)=observation ?: return@collect
-                val position=if(atEnd) list.size else idx.coerceIn(0,list.lastIndex)
+                val (idx,moving)=observation ?: return@collect
+                // A visible footer doesn't imply that the last few ayahs were read.
+                val position=idx.coerceIn(0,list.size)
                 val earlier=previous
-                if(earlier!=null && position>earlier)
-                    ReadingStore.markPassed(prefs,study,QuranReading.passed(passage,earlier,position))
-                if(atEnd && !moving) ReadingStore.markPassed(prefs,study,passage.end..passage.end)
+                if(playback==null) {
+                    if(earlier!=null && position>earlier && moving) {
+                        record(QuranReading.passed(passage,earlier,position))
+                    }
+                    if(!moving) {
+                        val visible=state.layoutInfo.visibleItemsInfo.filter { it.index<list.size }
+                        if(visible.none { list[it.index].id==selected }) {
+                            val firstVisible=visible.firstOrNull { it.offset+it.size/2>0 } ?: visible.firstOrNull()
+                            if(firstVisible!=null) selected=list[firstVisible.index].id
+                        }
+                        set(cursor,passage.at(idx))
+                    }
+                }
                 previous=position
-                if(!moving) set(cursor,passage.at(idx))
             }
         }
     }
     fun start(v:Verse, track:Int, all:Boolean) {
-        recordingFailed=false
-        buffering=QuranReading.fullRecording(track) || track==QuranReading.DISPLAYED_URDU
+        selected=v.id
+        if(track==QuranReading.DISPLAYED_URDU && !UrduVoice.ready(context)) {
+            playback=null
+            continuous=false
+            pendingVoice=v to all
+            return
+        }
+        if(!preview) {
+            set(cursor,v.id)
+            if(all) scope.launch { state.scrollToItem(passage.indexOf(v.id)) }
+        }
+        buffering=track==QuranReading.DISPLAYED_URDU
         voice=track
         continuous=all
         playback=v
@@ -139,22 +161,36 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
             continuous=false
         } else start(v,ayahVoice,false)
     }
+    pendingVoice?.let { (verse,all) ->
+        val progress by UrduVoice.status.collectAsState()
+        LaunchedEffect(progress) {
+            if(progress==100 && UrduVoice.ready(context)) {
+                pendingVoice=null
+                start(verse,ayahVoice,all)
+            }
+        }
+        AlertDialog(onDismissRequest={pendingVoice=null},
+            title={Text(l("Read Urdu translation","اردو ترجمہ سنیں")+" · "+verse.ref)},
+            text={VoiceDownload(lang)},
+            confirmButton={TextButton(onClick={pendingVoice=null}) { Text(LocalStr.current.close) }})
+    }
     PlayVerse(playback,voice,onPause={ continuous=false; playback=null },onReady={buffering=false}) { ok ->
         val played=playback
         playback=null
         if(!ok) {
             when {
-                QuranReading.fullRecording(voice) -> recordingFailed=true
                 QuranReading.isRecording(voice) -> problem=true
                 else -> speechProblem=true
             }
             continuous=false
         }
-        else if(played!=null && !preview && !QuranReading.fullRecording(voice)) {
+        else if(played!=null && !preview) {
             val index=list.indexOfFirst { it.id==played.id }
             if(index>=0) {
-                if(!study || voice==ayahVoice) ReadingStore.markPassed(prefs,study,played.id..played.id)
+                if(!study || voice==ayahVoice) record(played.id..played.id)
                 if(continuous && index<list.lastIndex) {
+                    selected=list[index+1].id
+                    set(cursor,selected)
                     playback=list[index+1]
                     scope.launch {state.scrollToItem(index+1)}
                 } else continuous=false
@@ -169,52 +205,41 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
 
         }
         IconButton(onClick={info=true}) { Glyph(R.drawable.ic_book,20,GREEN,l("Text source","متن کا ماخذ")) }
-        if(!preview && list.isNotEmpty()) {
-            TextButton(onClick={
-                if(playback!=null) { playback=null; continuous=false }
-                else start(list[state.firstVisibleItemIndex.coerceAtMost(list.lastIndex)],0,true)
-            }) {Text(if(playback==null) l("Recite","تلاوت") else l("Stop","روکیں"))}
-        }
     }
-    if(!preview) {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            if(study && list.isNotEmpty()) TextButton(modifier=Modifier.weight(1f),onClick={
-                if(playback!=null && voice!=0) { playback=null; continuous=false }
-                else {
-                    val visible=list[state.firstVisibleItemIndex.coerceAtMost(list.lastIndex)]
-                    if(translationUrdu) playTranslation(visible) else start(visible,ayahVoice,true)
-                }
-            }) {
-                Glyph(R.drawable.ic_speaker,18)
-                Text("  "+if(playback!=null && voice!=0) l("Stop translation","ترجمہ روکیں")
-                    else if(translationUrdu) l("This ayah’s translation","اس آیت کا ترجمہ سنیں")
-                    else l("Listen to translation","ترجمہ سنیں"),fontSize=13.sp)
+    if(!preview && list.isNotEmpty()) {
+        val target=list[passage.indexOf(selected)]
+        val arabic=playback!=null && voice==0
+        val translating=playback!=null && voice!=0
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Text(target.ref,color=GOLD,fontWeight=FontWeight.Bold,fontFamily=Sans)
+            TextButton(modifier=Modifier.weight(1f),onClick={
+                if(arabic) {playback=null; continuous=false} else start(target,0,true)
+            },contentPadding=PaddingValues(horizontal=4.dp)) {
+                Glyph(if(arabic) R.drawable.ic_stop else R.drawable.ic_play,19)
+                Spacer(Modifier.width(4.dp))
+                Text(if(arabic) l("Stop recitation","تلاوت روکیں") else l("Recite","تلاوت"),fontSize=13.sp)
             }
-            if(!study) Text(l("Auto-save on","خودکار محفوظ"),Modifier.weight(1f),fontSize=12.sp,color=MUTED)
-            TextButton(onClick={offlineAudio=true}) {
-                Glyph(R.drawable.ic_down,18,GREEN)
-                Text(" "+l("Downloads","ڈاؤن لوڈ"),fontSize=13.sp)
+            if(study) TextButton(modifier=Modifier.weight(1.3f),onClick={
+                if(translating) {playback=null; continuous=false} else start(target,ayahVoice,true)
+            },contentPadding=PaddingValues(horizontal=4.dp)) {
+                Glyph(if(translating) R.drawable.ic_stop else R.drawable.ic_play,19)
+                Spacer(Modifier.width(4.dp))
+                Text(if(translating) l("Stop translation","ترجمہ روکیں") else l("Translation","ترجمہ"),fontSize=13.sp)
+            }
+            IconButton(onClick={offlineAudio=true}) {
+                Glyph(R.drawable.ic_download,20,GREEN,l("Downloads","ڈاؤن لوڈ"))
             }
         }
-        if(offlineAudio) OfflineAudioDialog(passage.start,passage.end,title,if(para) passage.number else null,
-            playFull=if(study && wholeRecording && list.isNotEmpty()) ({
-                offlineAudio=false
-                start(list.first(),translationVoice,false)
-            }) else null
-        ) { offlineAudio=false }
+        Text(l("Tap an ayah to start there","یہاں سے شروع کرنے کے لیے آیت منتخب کریں"),fontSize=12.sp,color=MUTED)
+        if(offlineAudio) OfflineAudioDialog(passage.start,passage.end,title) { offlineAudio=false }
     }
     if(study && ayahVoice==QuranReading.DISPLAYED_URDU) {
         val playing=playback!=null && voice!=0
         if(playing && buffering) LinearProgressIndicator(Modifier.fillMaxWidth())
         Text(when {
-            playing && QuranReading.fullRecording(voice) -> l("Hafiz Afzal Mishkat · Arabic + Urdu","حافظ افضل مشکات · عربی و اردو")
             playing && buffering -> l("Preparing Urdu translation…","اردو ترجمہ تیار ہو رہا ہے…")
             else -> l("Urdu translation only · Synthetic voice","صرف اردو ترجمہ · مصنوعی آواز")
         },fontSize=12.sp,color=if(playing) GREEN else MUTED,modifier=Modifier.padding(bottom=5.dp))
-        if(recordingFailed && list.isNotEmpty()) OutlinedButton(onClick={start(list.first(),translationVoice,false)}) {
-            Text(l("Recording unavailable. Tap to retry.","ریکارڈنگ نہیں چل سکی۔ دوبارہ کوشش کریں۔"))
-        }
     }
     if(info) AlertDialog(onDismissRequest={info=false},title={Text(l("Reading sources","ماخذ"))},
         text={Column {
@@ -229,7 +254,6 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                     TextButton(onClick={browser.visit("https://tanzil.net/trans/")}) {Text("tanzil.net/trans/")}
                 }
                 Text(l("Ayah audio","آیت کا ترجمہ")+" · "+voiceName(ayahVoice))
-                if(wholeRecording) Text(l("Full recording","مکمل ریکارڈنگ")+" · "+voiceName(translationVoice))
             }
         }},confirmButton={TextButton(onClick={info=false}) {Text(LocalStr.current.close)}})
     if(speechProblem && translationUrdu) Text(l("Couldn’t read this ayah. Tap the translation to retry.",
@@ -249,18 +273,41 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
         LazyColumn(Modifier.fillMaxSize(),state=state,verticalArrangement=Arrangement.spacedBy(12.dp),
         contentPadding=PaddingValues(top=6.dp,bottom=32.dp)) {
         items(list,key={v->v.id}) { v ->
-            Panel(Modifier.fillMaxWidth(),stroke=if(playback==v && !QuranReading.fullRecording(voice)) GOLD else STROKE) {
-                Column(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=6.dp)) {
+            Panel(Modifier.fillMaxWidth(),stroke=if(v.id==selected) GOLD else STROKE) {
+                Column(Modifier.fillMaxWidth().clickable(enabled=!preview,onClickLabel=l("Select ayah","آیت منتخب کریں")) {
+                    if(selected!=v.id) {
+                        playback=null
+                        continuous=false
+                        selected=v.id
+                        set(cursor,v.id)
+                    }
+                }.padding(horizontal=15.dp,vertical=6.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
+                        if(v.id==selected && !preview) {
+                            Glyph(R.drawable.ic_check,16,GOLD,l("Selected","منتخب"))
+                            Spacer(Modifier.width(6.dp))
+                        }
                         if(para) Text(db.chapters[v.surah-1].let { if(lang.rtl) it.ar else it.name }+"  ",fontSize=12.sp,color=MUTED)
                         Text(v.ref,color=GREEN,fontWeight=FontWeight.Bold,fontFamily=Sans)
                         Text(if(para) "" else "  ·  "+l("Para ","پارہ ")+v.juz,color=MUTED,fontSize=12.sp,modifier=Modifier.weight(1f))
                         TextButton(onClick={ if(playback==v && voice==0) playback=null else start(v,0,false) }) {
-                            Text(if(playback==v && voice==0) "■" else "▶",fontFamily=Sans)
+                            val reciting=playback==v && voice==0
+                            Glyph(if(reciting) R.drawable.ic_stop else R.drawable.ic_play,20,GREEN,
+                                (if(reciting) l("Stop","روکیں") else l("Recite","تلاوت"))+" "+v.ref)
                         }
                         Star(v.id)
                     }
                     Script(v.ar,arabic=true)
+                    if(!study && selected==v.id && playback==null) {
+                        TextButton(onClick={
+                            record(v.id..v.id)
+                            if(v.id<passage.end) {
+                                selected=v.id+1
+                                set(cursor,selected)
+                                scope.launch { state.scrollToItem(passage.indexOf(v.id+1)) }
+                            }
+                        }) { Text(if(get("read."+v.id)==1) l("Read ✓","پڑھ لی ✓") else l("Mark read","پڑھ لی")) }
+                    }
                     if(study) {
                         HorizontalDivider(Modifier.padding(vertical=10.dp),color=FAINT)
                         Text(if(translationUrdu) "اردو ترجمہ" else "Translation",color=GREEN,
@@ -273,7 +320,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                         }
                         val active=playback==v && voice==ayahVoice
                         TextButton(onClick={playTranslation(v)}) {
-                            Glyph(R.drawable.ic_speaker,18)
+                            Glyph(if(active) R.drawable.ic_stop else R.drawable.ic_play,19)
                             Text("  "+when {
                                 active -> l("Stop translation","ترجمہ روکیں")
                                 ayahVoice==QuranReading.DISPLAYED_URDU -> l("Listen to Urdu translation","اردو ترجمہ سنیں")
@@ -311,7 +358,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                     if(next!=null) Button(onClick={
                         continuous=false
                         playback=null
-                        ReadingStore.markPassed(prefs,study,passage.end..passage.end)
+                        if(state.firstVisibleItemIndex>=list.lastIndex) record(passage.end..passage.end)
                         set(cursor,next)
                         onNext(next)
                     },modifier=Modifier.fillMaxWidth(),shape=R16) {

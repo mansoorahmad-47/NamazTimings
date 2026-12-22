@@ -31,6 +31,16 @@ class LibraryChecks : Instrumentation() {
         val result = runCatching {
             val db = Library.open(targetContext)
             check(db.chapters.size == 114 && db.paras.size == 30 && db.names.size == 99)
+            check(Places.countries(targetContext,Lang.EN).size>200)
+            check(Places.search(targetContext,"GB","London",Lang.EN).first().zoneName=="Europe/London")
+            check(Places.search(targetContext,"PK","اسلام آباد",Lang.UR).any{it.name=="Islamabad"})
+            check(Places.nearest(targetContext,25.20,55.27).first.country=="AE")
+            for(name in listOf("prophet.tsv","asma-ur.txt")) {
+                val lines=targetContext.assets.open(name).bufferedReader().readLines()
+                check(lines.size==99 && lines.all {it.isNotBlank()})
+            }
+            for(i in 0 until 198) targetContext.assets.openFd("names/$i.ogg").use {check(it.length>500)}
+            check(!targetContext.assets.list("")!!.contains("urdu-voice.onnx"))
             check(db.counts.size == 7 && db.counts.values.sum() == 34394)
             for (i in db.paras.indices) {
                 val range=QuranReading.passage(db.paras,db.paras[i])

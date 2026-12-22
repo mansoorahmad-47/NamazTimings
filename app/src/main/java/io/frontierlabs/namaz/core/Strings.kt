@@ -312,11 +312,10 @@ object Strings {
         finding = "Finding your location\u2026",
         foundYouIn = "Nearest city",
         locationFailed = "Could not get your location. Please choose your city.",
-        locationTooFar = "You seem to be outside Pakistan. Please choose the city " +
-            "whose times you want.",
+        locationTooFar = "No nearby city found. Please choose a city.",
         detectCity = "Detect my city",
         locationPrivacy = "Used only to pick the nearest city from the list. " +
-            "Nothing is sent anywhere and nothing is stored but the city name.",
+            "Nothing is sent anywhere and only the selected city is saved.",
         changeAnyTime = "You can change this any time by tapping the city name.",
 
         tabHijri = "Hijri",
@@ -546,11 +545,10 @@ object Strings {
         finding = "آپ کی لوکیشن تلاش کی جا رہی ہے\u2026",
         foundYouIn = "قریب ترین شہر",
         locationFailed = "لوکیشن حاصل نہیں ہو سکی۔ براہِ کرم اپنا شہر منتخب کریں۔",
-        locationTooFar = "لگتا ہے آپ پاکستان سے باہر ہیں۔ براہِ کرم وہ شہر منتخب کریں " +
-            "جس کے اوقات آپ دیکھنا چاہتے ہیں۔",
+        locationTooFar = "قریبی شہر نہیں ملا۔ براہ کرم شہر منتخب کریں۔",
         detectCity = "میرا شہر خود معلوم کریں",
         locationPrivacy = "صرف فہرست میں سے قریب ترین شہر منتخب کرنے کے لیے استعمال ہوتی ہے۔ " +
-            "کچھ بھی کہیں نہیں بھیجا جاتا، صرف شہر کا نام محفوظ ہوتا ہے۔",
+            "کچھ بھی کہیں نہیں بھیجا جاتا، صرف منتخب شہر محفوظ ہوتا ہے۔",
         changeAnyTime = "آپ شہر کے نام پر دبا کر اسے کسی بھی وقت تبدیل کر سکتے ہیں۔",
 
         tabHijri = "ہجری",

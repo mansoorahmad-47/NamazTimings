@@ -12,11 +12,13 @@ android {
 
     defaultConfig {
         applicationId = "io.frontierlabs.namaz"
+        if (providers.gradleProperty("setupQa").isPresent) applicationIdSuffix = ".setupqa"
+        providers.gradleProperty("targetAbi").orNull?.let { ndk.abiFilters.add(it) }
         minSdk = 26          // java.time needs 26; also covers ~all live phones
         targetSdk = 36
         testInstrumentationRunner = "io.frontierlabs.namaz.LibraryChecks"
-        versionCode = 13
-        versionName = "2.3"
+        versionCode = 14
+        versionName = "2.4"
     }
 
     signingConfigs {
@@ -46,7 +48,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     // AAPT expands .gz assets and strips the extension. Keep this gzip stream intact.
-    androidResources { noCompress += listOf("pack", "onnx") }
+    androidResources { noCompress += listOf("pack") }
     packaging {
         // Compress the speech runtime for all ABIs in the universal APK.
         jniLibs { useLegacyPackaging = true }

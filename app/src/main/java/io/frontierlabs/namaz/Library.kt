@@ -19,7 +19,7 @@ internal data class Verse(val id: Int, val surah: Int, val ayah: Int, val juz: I
                           val ar: String, val translation: String, val note: String) {
     val ref get() = "$surah:$ayah"
 }
-internal data class AudioRef(val surah:Int,val ayah:Int, val para:Int=0)
+internal data class AudioRef(val surah:Int,val ayah:Int)
 internal data class Report(val id: Int, val book: String, val num: String, val section: String,
                            val ar: String, val en: String, val ur: String, val grades: String)
 internal data class Hit(val id: Int, val ref: String, val text: String, val related: Boolean = false)

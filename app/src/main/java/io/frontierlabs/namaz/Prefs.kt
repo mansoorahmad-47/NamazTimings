@@ -127,8 +127,19 @@ object Prefs {
 
     // --- what the times are calculated from --------------------------------
 
-    fun city(prefs: SharedPreferences): City =
-        Cities.byName(prefs.getString("city", null) ?: "") ?: Cities.default
+    fun city(prefs: SharedPreferences): City {
+        val name=prefs.getString("city",null) ?: return Cities.default
+        if(!prefs.contains("placeZone")) return Cities.byName(name) ?: Cities.default
+        return City(name,prefs.getString("placeRegion","").orEmpty(),
+            Double.fromBits(prefs.getLong("placeLat",0L)), Double.fromBits(prefs.getLong("placeLon",0L)),
+            country=prefs.getString("country","PK")!!, zoneName=prefs.getString("placeZone","Asia/Karachi")!!)
+    }
+
+    fun savePlace(prefs:SharedPreferences,c:City) {
+        prefs.edit().putString("city",c.name).putString("placeRegion",c.province)
+            .putString("country",c.country).putString("placeZone",c.zoneName)
+            .putLong("placeLat",c.lat.toBits()).putLong("placeLon",c.lon.toBits()).apply()
+    }
 
     fun settings(prefs: SharedPreferences): Settings = Settings(
         method = runCatching {

@@ -3,3 +3,4 @@ app/src/main/assets/** -text
 *.onnx binary
 *.pack binary
 *.ttf binary
+*.ogg binary

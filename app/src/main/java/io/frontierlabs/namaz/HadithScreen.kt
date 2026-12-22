@@ -289,20 +289,3 @@ internal fun Shelf.Counter() {
             dismissButton={TextButton(onClick={reset=false}){Text(LocalStr.current.cancel)}})
     }
 }
-
-@Composable
-internal fun Shelf.Names() {
-    LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(db.names) {i,(ar,latin,meaning)->
-            Panel(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${i+1}. $latin",fontWeight=FontWeight.Bold,fontFamily=Sans)
-                        Text(meaning,fontSize=13.sp,color=MUTED,fontFamily=Sans)
-                    }
-                    Text(ar,fontFamily=QuranFont,fontSize=25.sp,lineHeight=48.sp,color=GREEN)
-                }
-            }
-        }
-    }
-}

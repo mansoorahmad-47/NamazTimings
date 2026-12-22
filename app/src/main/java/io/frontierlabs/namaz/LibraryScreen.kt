@@ -43,7 +43,7 @@ internal class Shelf(val db: Library, val prefs: SharedPreferences, val lang: La
     fun toggle(k: String) = set(k, 1-get(k))
     val tafsir get() = get("tafsir", if(get("language", if(lang.rtl) 1 else 0)==1) 0 else 5)
     val ur get() = QuranReading.urdu(tafsir)
-    val edition get() = QuranReading.edition(tafsir, get("ur"), get("en"))
+    val edition get() = QuranReading.edition(tafsir, get("ur",QuranReading.urduEditions.indexOf(QuranReading.JALANDHRY)), get("en"))
     fun selectTafsir(index: Int) {
         set("tafsir", index)
         set("language", if (QuranReading.urdu(index)) 1 else 0)
@@ -59,10 +59,8 @@ internal class Shelf(val db: Library, val prefs: SharedPreferences, val lang: La
         set(voiceKey,0)
     }
     fun voiceName(id:Int = translationVoice) = when(id) {
-        QuranReading.DISPLAYED_URDU -> l("Built-in Urdu voice","ایپ کی اردو آواز")
+        QuranReading.DISPLAYED_URDU -> l("Offline Urdu voice","آف لائن اردو آواز")
         QuranReading.SHAMSHAD -> "Shamshad Ali Khan"
-        QuranReading.TAQI_SURAH -> l("Hafiz Afzal Mishkat · Full surahs","حافظ افضل مشکات · مکمل سورتیں")
-        QuranReading.TAQI_PARA -> l("Hafiz Afzal Mishkat · Full paras","حافظ افضل مشکات · مکمل پارے")
         QuranReading.IBRAHIM -> "Ibrahim Walk"
         QuranReading.ROWWAD_VOICE -> "QuranEnc · Rowwad"
         else -> l("Device voice","فون کی آواز")
@@ -196,6 +194,7 @@ internal fun LibraryScreen(prefs: SharedPreferences, lang: Lang, quran: Boolean,
         "duas" -> lang.l("Duas & Azkar","دعائیں اور اذکار")
         "marks" -> lang.l("Bookmarks","بُک مارکس")
         "counter" -> lang.l("Tasbeeh","تسبیح")
+        "prophet" -> lang.l("99 names of Muhammad ﷺ","اسمائے نبی ﷺ")
         "names" -> lang.l("99 names of Allah","اسمائے حسنیٰ")
         else -> lang.l("Sources","ماخذ")
     }
@@ -225,7 +224,7 @@ internal fun LibraryScreen(prefs: SharedPreferences, lang: Lang, quran: Boolean,
                     "had","report" -> HadithDetail(arg)
                     "marks" -> Bookmarks(::go)
                     "sunnah","duas" -> TopicList(page=="duas",::go)
-                    "names" -> Names()
+                    "names","prophet" -> Names(page=="prophet")
                     "counter" -> Counter()
                     "sources" -> Sources()
                     else -> More(::go,onHijri,onBackup)
@@ -247,6 +246,7 @@ private fun Shelf.More(go:(String)->Unit, hijri:()->Unit, backup:()->Unit) {
         LibraryRow(l("Duas & Azkar","دعائیں اور اذکار"),icon=R.drawable.ic_star) {go("duas")}
         LibraryRow(l("Tasbeeh counter","تسبیح شمار کریں"),icon=R.drawable.ic_target) {go("counter")}
         LibraryRow(l("99 names of Allah","اسمائے حسنیٰ"),icon=R.drawable.ic_fajr) {go("names")}
+        LibraryRow(l("99 names of Muhammad ﷺ","اسمائے نبی ﷺ"),icon=R.drawable.ic_book) {go("prophet")}
         LibraryRow(l("Bookmarks","بُک مارکس"),icon=R.drawable.ic_star) {go("marks")}
         LibraryRow(s.backupTitle,icon=R.drawable.ic_cloud,onClick=backup)
         LibraryRow(l("Sources & credits","ماخذ اور حوالہ جات")) {go("sources")}
@@ -311,6 +311,7 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
                     }
                 }
             }
+            GoalPanel()
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(l("Open a passage","حصہ منتخب کریں"),Modifier.weight(1f),fontWeight=FontWeight.Bold)
                 TextButton(onClick={go("marks")}) { Glyph(R.drawable.ic_star,17); Text(l(" Bookmarks"," بُک مارکس")) }
@@ -389,7 +390,7 @@ private fun passageName(s:String)=Deen.fold(s).replace(Regex("[^\\p{L}0-9]"),"")
     .replace(Regex("([aeiou])\\1"),"$1").replace("ah$".toRegex(),"a")
 
 @Composable
-private fun SelectionMenu(label:String?, options:List<String>, current:Int, select:(Int)->Unit) {
+internal fun SelectionMenu(label:String?, options:List<String>, current:Int, select:(Int)->Unit) {
     var expanded by remember {mutableStateOf(false)}
     Column(Modifier.fillMaxWidth()) {
         if(label!=null) Text(label,Modifier.padding(bottom=6.dp),fontWeight=FontWeight.SemiBold,fontSize=14.sp)
@@ -424,14 +425,12 @@ private fun Shelf.ReadingSettings(backup:()->Unit, go:(String)->Unit) {
         SelectionMenu(l("Translator","مترجم"),editions.map {
             translations[it]+when(QuranReading.recording(it)) {
                 null -> ""
-                QuranReading.TAQI_SURAH -> l(" · Full recordings"," · مکمل ریکارڈنگ")
                 else -> l(" · Ayah recordings"," · آیت وار ریکارڈنگ")
             }
         },editions.indexOf(edition)) { selectEdition(it) }
         val audioOptions=listOf((if(ur) voiceName(QuranReading.DISPLAYED_URDU) else voiceName(QuranReading.DISPLAYED_ENGLISH))+" · "+translations[edition])+recorded.map {
             val recording=QuranReading.recording(it)!!
-            val narrator=voiceName(recording)+if(QuranReading.fullRecording(recording))
-                l(" · Arabic + Urdu"," · عربی اور اردو") else ""
+            val narrator=voiceName(recording)
             val title=if(it==QuranReading.ROWWAD) narrator else narrator+" · "+translations[it]
             title+if(it==edition) "" else l(" (switch text too)"," (متن بھی تبدیل کریں)")
         }
@@ -439,15 +438,13 @@ private fun Shelf.ReadingSettings(backup:()->Unit, go:(String)->Unit) {
         SelectionMenu(l("Translation audio","ترجمے کی آواز"),audioOptions,selectedVoice) {
             if(it>0) selectEdition(editions.indexOf(recorded[it-1])) else set(voiceKey,1)
         }
-        Text(if(translationVoice==QuranReading.TAQI_SURAH)
-            l("Ayah buttons read only the Urdu translation using a synthetic voice. Mishkat’s complete recordings are separate under Downloads → Audio.",
-                "آیت کے نیچے صرف اردو ترجمہ مصنوعی آواز میں سنیں۔ حافظ افضل مشکات کی مکمل ریکارڈنگ ڈاؤن لوڈ ← آڈیو میں الگ موجود ہے۔")
-            else if(ur && translationVoice==QuranReading.DISPLAYED_URDU)
-                l("The built-in synthetic voice reads the selected Urdu text offline.","ایپ کی مصنوعی آواز منتخب اردو ترجمہ آف لائن پڑھتی ہے۔")
+        Text(if(ur && translationVoice==QuranReading.DISPLAYED_URDU)
+                l("An optional synthetic voice reads your chosen Urdu text offline.","اختیاری مصنوعی آواز منتخب اردو ترجمہ آف لائن پڑھتی ہے۔")
             else if(QuranReading.downloadableVoice(translationVoice))
             l("The recording follows the selected translation.","ریکارڈنگ منتخب ترجمے کے مطابق ہے۔")
             else l("Your phone reads the selected text. An offline voice for this language must be installed.",
                 "فون منتخب ترجمہ پڑھتا ہے۔ اس زبان کی آف لائن آواز نصب ہونا ضروری ہے۔"),color=MUTED,fontSize=12.sp)
+        if(ur && (translationVoice==QuranReading.DISPLAYED_URDU || UrduVoice.ready(LocalContext.current))) VoiceDownload(lang)
         SelectionMenu(l("Tafseer","تفسیر"),tafsirs.map { it.first },tafsir) { selectTafsir(it) }
         Text(l("Changing the Tafseer language also switches the translation language. ↗ opens the publisher’s website.",
             "تفسیر کی زبان بدلنے سے ترجمے کی زبان بھی بدلتی ہے۔ ↗ ناشر کی ویب سائٹ پر کھلتی ہے۔"),color=MUTED,fontSize=12.sp)
@@ -489,10 +486,12 @@ private fun Shelf.Sources() {
             "Sirat ul Jinan · Dawat-e-Islami" to "https://www.dawateislami.net/quran/",
             "Hadith API · Fawaz Ahmed" to "https://github.com/fawazahmed0/hadith-api",
             "Riyad as-Salihin · Ahmed Baset" to "https://github.com/AhmedBaset/hadith-json",
-            "Synthetic Urdu speech · Meta MMS · CC BY-NC 4.0 · FP16 weights" to "https://huggingface.co/codebucketsolutions/bolo-mms-tts-urdu",
-            "Noor-e-Sunnat · Hafiz Afzal Mishkat · Surahs & Paras" to "https://www.nooresunnat.com/Taqi%20Usmani%20Quran%20Audio%20Translation.php",
-            "Aasan Tarjuma-e-Quran · Mufti Taqi Usmani · Hafiz Afzal Mishkat" to "https://www.jamiat.org.in/masters/Aasan_Tarjuma_Quran/",
+            "GeoNames · Places and time zones · CC BY 4.0" to "https://www.geonames.org/export/",
+            "Arabic name audio · Piper Kareem" to "https://huggingface.co/rhasspy/piper-voices/tree/main/ar/ar_JO/kareem/medium",
+            "Optional Urdu speech · Meta MMS · CC BY-NC 4.0" to "https://huggingface.co/codebucketsolutions/bolo-mms-tts-urdu",
             "Recitations · EveryAyah" to "https://everyayah.com/",
+            "Names of Muhammad ﷺ · Sahih al-Bukhari 3532" to "https://sunnah.com/bukhari:3532",
+            "Traditional titles of Muhammad ﷺ" to "https://rahehaq.net/asma-un-nabi-99-names-of-prophet-muhammad/",
             "Asma ul Husna · AlAdhan" to "https://aladhan.com/asma-al-husna",
         ).forEach { (label,url) -> LibraryRow(label,icon=R.drawable.ic_external) {context.visit(url)} }
         Text(credits,fontFamily=Sans,fontSize=12.sp,color=MUTED)

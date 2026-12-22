@@ -13,7 +13,7 @@ bolo project (https://github.com/cb-Sigma/bolo). The weights were not retrained 
 Inference code: VITS, MIT licence, Copyright (c) 2021 Jaehyeon Kim.
 
 Adapted from https://huggingface.co/codebucketsolutions/bolo-mms-tts-urdu/resolve/713eced25f3a006cc8a74f9260ce3a771f998fce/model.onnx
-Namaz Timings stores large weight tensors in half precision.
+Namaz Timings downloads the original voice only on request.
 
 Attribution-NonCommercial 4.0 International
 

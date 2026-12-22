@@ -21,7 +21,15 @@ data class City(
     val lat: Double,
     val lon: Double,
     val timezone: Double = 5.0,
-)
+    val country:String="PK",
+    val zoneName:String=if(country=="PK" && timezone==5.0) "Asia/Karachi" else "",
+    val alias:String="",
+) {
+    val zone: java.time.ZoneId get() = runCatching { java.time.ZoneId.of(zoneName) }
+        .getOrElse { java.time.ZoneOffset.ofTotalSeconds((timezone*3600).toInt()) }
+    fun offset(date:java.time.LocalDate):Double =
+        date.atTime(12,0).atZone(zone).offset.totalSeconds/3600.0
+}
 
 object Cities {
 

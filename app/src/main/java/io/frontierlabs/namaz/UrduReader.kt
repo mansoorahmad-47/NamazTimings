@@ -33,11 +33,8 @@ internal object UrduReader {
         tokens = context.assets.open("urdu-tokens.txt").bufferedReader().useLines { lines ->
             lines.associate { it.first() to it.substring(2).toLong() }
         }
-        // Map the uncompressed model directly from the APK to avoid a second copy.
-        val bytes = context.assets.openFd("urdu-voice.onnx").use { fd ->
-            FileInputStream(fd.fileDescriptor).use {
-                it.channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.length)
-            }
+        val bytes = FileInputStream(UrduVoice.file(context)).use {
+            it.channel.map(FileChannel.MapMode.READ_ONLY, 0L, it.channel.size())
         }
         return OrtSession.SessionOptions().use {
             it.setIntraOpNumThreads(2)

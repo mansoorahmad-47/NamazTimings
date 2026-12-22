@@ -1,6 +1,6 @@
 # Privacy policy — Namaz Timings
 
-*Last updated: 22 December 2026*
+*Last updated: 23 December 2026*
 
 Namaz Timings is a prayer times app for Android. It has no accounts of its
 own, no advertising or usage tracking, and no server that holds your
@@ -9,7 +9,7 @@ data.
 ## What stays on your phone
 
 Your city, language, settings, prayer history, Quran reading and study
-progress, bookmarks and Tasbeeh count are stored on your phone. Android’s
+progress, daily Quran goal, unique verses for the current streak day, bookmarks and Tasbeeh count are stored on your phone. Android’s
 device backup may include app preferences if enabled. The library database
 and downloaded materials are excluded from device backup. Prayer times
 are calculated on the phone and never need the internet.
@@ -29,9 +29,10 @@ are calculated on the phone and never need the internet.
 - **Library and audio.** Typed searches and related results run on the
   phone. The app keeps no search log. Optional translations download from
   GitHub or Tanzil. Tafseer and Riyad as-Salihin download from GitHub.
-  Recitation and translation audio stream or download from EveryAyah,
-  QuranEnc, Jamiat Ulama-i-Hind or Noor-e-Sunnat. Synthesized speech runs
-  locally using the built-in Urdu voice or an installed Android voice.
+  Recitation and translation audio come from EveryAyah or QuranEnc.
+  An optional Urdu voice download contacts Hugging Face. Synthesis runs
+  locally. The Arabic name clips are already on your phone. The Quran
+  streak and reminders stay local and are excluded from Google Drive sync.
   Requests reveal your IP address and the file,
   which may identify a chapter or verse. Opening Sirat ul Jinan or a source
   link visits the provider’s website.

@@ -34,7 +34,7 @@ internal object LibraryMedia {
         val temp = File.createTempFile("load", ".part", dir(context))
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
-            if(name.startsWith("taqi-")) conn.setRequestProperty("User-Agent",AUDIO_AGENT)
+            conn.setRequestProperty("User-Agent",AUDIO_AGENT)
             conn.connectTimeout = 12000
             conn.readTimeout = 22000
             check(conn.responseCode == 200)
@@ -45,7 +45,7 @@ internal object LibraryMedia {
                         val n = input.read(buf)
                         if (n < 0) break
                         out.write(buf,0,n)
-                        check(out.channel.position() <= if(name.startsWith("taqi-")) 180_000_000 else 18_000_000)
+                        check(out.channel.position() <= 18_000_000)
                         if(name.endsWith(".mp3") && out.channel.position() % 1048576 < n && dir(context).usableSpace<32L*1024*1024)
                             throw AudioSpaceException()
                     }
@@ -155,23 +155,12 @@ internal object LibraryMedia {
         f.isFile && f.length()>512 && f.inputStream().use { it.read() in listOf(73,255) }
     }.getOrDefault(false)
 
-    private fun audioName(ref:AudioRef,voice:Int) = when(voice) {
-        QuranReading.TAQI_SURAH -> "taqi-surah-${ref.surah}.mp3"
-        QuranReading.TAQI_PARA -> "taqi-para-${ref.para}.mp3"
-        else -> QuranReading.audioFileName(ref.surah,ref.ayah,voice)
-    }
+    private fun audioName(ref:AudioRef,voice:Int) = QuranReading.audioFileName(ref.surah,ref.ayah,voice)
     fun isAudioSaved(context:Context, ref:AudioRef, voice:Int):Boolean =
         validAudio(file(context,audioName(ref,voice)))
 
-    private fun fullUrl(ref:AudioRef,voice:Int)=QuranReading.mishkatUrl(voice,
-        if(voice==QuranReading.TAQI_PARA) ref.para else ref.surah)
-
-    // Prefer saved recordings. Android buffers long online tracks as they play.
-    fun playbackSource(context:Context, v:Verse, voice:Int):String {
-        val ref=AudioRef(v.surah,v.ayah,v.juz)
-        if(QuranReading.fullRecording(voice) && !isAudioSaved(context,ref,voice)) return fullUrl(ref,voice)
-        return audio(context,ref,voice).path
-    }
+    fun playbackSource(context:Context, v:Verse, voice:Int) =
+        audio(context,AudioRef(v.surah,v.ayah),voice).path
 
     fun configurePlayer(context:Context,player:MediaPlayer, source:String) {
         if(source.startsWith("https://")) player.setDataSource(context,android.net.Uri.parse(source),mapOf("User-Agent" to AUDIO_AGENT))
@@ -186,8 +175,7 @@ internal object LibraryMedia {
         // Keep a reserve for the maximum temporary MP3 and the rest of the app.
         if(dir(context).usableSpace < 32L*1024*1024) throw AudioSpaceException()
         val id=name.substringAfter('-')
-        val url=if(QuranReading.fullRecording(voice)) fullUrl(ref,voice)
-            else if(voice==QuranReading.ROWWAD_VOICE) "https://d.quranenc.com/data/audio/english_rwwad/$id"
+        val url=if(voice==QuranReading.ROWWAD_VOICE) "https://d.quranenc.com/data/audio/english_rwwad/$id"
             else "https://everyayah.com/data/${recordings[voice]}/$id"
         cached(context,name,url) {
             require(validAudio(it))

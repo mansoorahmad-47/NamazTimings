@@ -23,11 +23,7 @@ internal data class AudioBatch(val start:Int,val end:Int,val voice:Int,val label
         require(QuranReading.isRecording(voice))
     }
     val total get()=end-start+1
-    fun refs(db:Library)=when(voice) {
-        QuranReading.TAQI_SURAH -> (start..end).map { AudioRef(it,1) }
-        QuranReading.TAQI_PARA -> (start..end).map { AudioRef(0,0,para=it) }
-        else -> db.audioRefs(start,end)
-    }
+    fun refs(db:Library)=db.audioRefs(start,end)
 }
 internal enum class AudioPhase { RUNNING, STOPPING, COMPLETE, PAUSED, FAILED, NO_SPACE }
 internal data class AudioProgress(val batch:AudioBatch,val done:Int,val phase:AudioPhase) {
@@ -90,29 +86,20 @@ internal object AudioDownloads {
 }
 
 @Composable
-internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,para:Int?=null,playFull:(()->Unit)?=null,onDismiss:()->Unit) {
+internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,onDismiss:()->Unit) {
     val context=LocalContext.current.applicationContext
     val scope=rememberCoroutineScope()
     val progress by AudioDownloads.progress.collectAsState()
     val running=progress?.active==true
     var audio by remember { mutableStateOf(running) }
     val entire=start==1 && end==QuranReading.LAST
-    val translationTrack=QuranReading.passageVoice(translationVoice,para!=null)
-    val full=QuranReading.fullRecording(translationTrack)
+    val translationTrack=translationVoice
     val available=QuranReading.isRecording(translationTrack)
-    val tracks=when {
-        entire && full -> listOf(0,QuranReading.TAQI_SURAH,QuranReading.TAQI_PARA)
-        available -> listOf(0,translationTrack)
-        else -> listOf(0)
-    }
+    val tracks=if(available) listOf(0,translationTrack) else listOf(0)
     fun label(track:Int)=if(track==0) l("Arabic recitation · Mishary Alafasy","عربی تلاوت · مشاری العفاسی")
         else l("Translation · ","ترجمہ · ")+voiceName(track)
     fun batch(track:Int):AudioBatch {
-        val range=when(track) {
-            QuranReading.TAQI_PARA -> (para ?: 1)..(para ?: 30)
-            QuranReading.TAQI_SURAH -> db.chapter(start).id..db.chapter(end).id
-            else -> start..end
-        }
+        val range=start..end
         return AudioBatch(range.first,range.last,track,title+" · "+label(track))
     }
     var counts by remember(start,end,translationTrack) { mutableStateOf<Map<Int,Int>>(emptyMap()) }
@@ -130,7 +117,7 @@ internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,para:Int?=n
     }
     fun startDownload(track:Int) {
         val batch=batch(track)
-        if(entire || QuranReading.fullRecording(track)) confirmBatch=batch else AudioDownloads.start(context,db,batch)
+        if(entire) confirmBatch=batch else AudioDownloads.start(context,db,batch)
     }
 
     AlertDialog(onDismissRequest=onDismiss,
@@ -144,10 +131,6 @@ internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,para:Int?=n
                     OfflineTexts(start,end)
                     return@Column
                 }
-                if(playFull!=null) OutlinedButton(onClick=playFull,modifier=Modifier.fillMaxWidth()) {
-                    Text(if(para==null) l("Play full surah · Arabic + Urdu","مکمل سورت · عربی و اردو")
-                        else l("Play full para · Arabic + Urdu","مکمل پارہ · عربی و اردو"))
-                }
                 Text(l("Use Wi-Fi. Saved verses are skipped when you resume.",
                     "وائی فائی استعمال کریں۔ محفوظ آیات دوبارہ ڈاؤن لوڈ نہیں ہوں گی۔"),color=MUTED,fontSize=12.sp)
                 if(entire) Text(l("A full recording can take hours and several GB. Keep the app running. Saved files are retained.",
@@ -157,7 +140,7 @@ internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,para:Int?=n
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Text(state.batch.label,fontWeight=FontWeight.SemiBold,fontSize=13.sp)
                             LinearProgressIndicator(progress={state.done.toFloat()/state.batch.total},modifier=Modifier.fillMaxWidth())
-                            Text(state.done.toString()+" / "+state.batch.total+" "+when(state.batch.voice) { QuranReading.TAQI_PARA -> l("paras","پارے"); QuranReading.TAQI_SURAH -> l("surahs","سورتیں"); else -> l("verses","آیات") },fontSize=12.sp)
+                            Text(state.done.toString()+" / "+state.batch.total+" "+l("verses","آیات"),fontSize=12.sp)
                             Text(when(state.phase) {
                                 AudioPhase.RUNNING -> l("Downloading…","ڈاؤن لوڈ جاری ہے…")
                                 AudioPhase.STOPPING -> l("Stopping after current file…","موجودہ فائل کے بعد رک رہا ہے…")
@@ -193,10 +176,7 @@ internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,para:Int?=n
                         }
                     }
                 }
-                if(full) Text(l("Surah and Para recordings are separate. Download the format you use to listen offline.",
-                    "سورتوں اور پاروں کی ریکارڈنگ الگ ہیں۔ آف لائن سننے کے لیے اپنی پسند کا نسخہ ڈاؤن لوڈ کریں۔"),fontSize=12.sp,color=MUTED)
-                else if(translationTrack==QuranReading.DISPLAYED_URDU) Text(l("Single ayahs use the built-in Urdu voice offline.",
-                    "ہر آیت کا ترجمہ ایپ کی اردو آواز میں آف لائن چلتا ہے۔"),color=MUTED,fontSize=12.sp)
+                if(translationTrack==QuranReading.DISPLAYED_URDU) VoiceDownload(lang)
                 else if(!available) {
                     Text(l("Device read-aloud works offline with an installed voice. For downloadable recordings choose Jalandhry (Urdu) or Saheeh International or Rowwad (English).",
                         "فون کی آواز نصب ہو تو موجودہ ترجمہ آف لائن سن سکتے ہیں۔ ریکارڈنگ کے لیے جالندھری ، صحیح انٹرنیشنل یا رواد منتخب کریں۔"),

@@ -41,8 +41,8 @@ internal fun QiblaGuide(
     canReturn: Boolean, onReturn: () -> Unit,
 ) {
     val s = LocalStr.current
-    val now = rememberTicker(30_000)
-    val time = now.atZone(PK).toInstant().toEpochMilli()
+    val now = rememberTicker(30_000,city.zone)
+    val time = now.atZone(city.zone).toInstant().toEpochMilli()
     val shadow = remember(time, city) { Qibla.sunAt(time, city).shadowBearing() }
     val reference = remember(time, city) { shadow ?: Qibla.sunsetAzimuth(time, city.lat) }
     var alignment by remember(city, shadow != null) { mutableStateOf<Qibla.Alignment?>(null) }

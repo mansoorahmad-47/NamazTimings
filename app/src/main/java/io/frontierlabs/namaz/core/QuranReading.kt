@@ -34,32 +34,7 @@ object QuranReading {
     // Voice ID 3 is retired; do not reuse its cache filenames.
     const val DISPLAYED_URDU = 4
     const val ROWWAD_VOICE = 6
-    const val TAQI_SURAH = 7
-    const val TAQI_PARA = 8
-    fun passageVoice(selected:Int, para:Boolean) =
-        if (selected==TAQI_SURAH && para) TAQI_PARA else selected
-    fun fullRecording(voice:Int) = voice==TAQI_SURAH || voice==TAQI_PARA
-    // The Mishkat recordings mix recitation and translation, without verse timestamps.
-    // Never route an ayah button to either long recording.
-    fun ayahVoice(voice:Int) = if (fullRecording(voice)) DISPLAYED_URDU else voice
-    fun isRecording(voice:Int)=downloadableVoice(voice) || fullRecording(voice)
-
-    private const val NOOR_AUDIO =
-        "https://www.nooresunnat.com/Audio/Complete%20Quran/Audio%20Quran%20Taqi%20Usmani/"
-    fun mishkatUrl(voice:Int, number:Int):String {
-        if(voice==TAQI_PARA) {
-            require(number in 1..30)
-            return NOOR_AUDIO+"Para%20Wise/Para%20$number.mp3"
-        }
-        require(voice==TAQI_SURAH && number in 1..114)
-        if(number==63) return NOOR_AUDIO+"tu_mr_s_063.mp3"
-        val file=when(number) {
-            1 -> "001_dTacVzr.mp3"
-            2 -> "002.mpeg"
-            else -> number.toString().padStart(3,'0')+".mp3"
-        }
-        return "https://www.jamiat.org.in/media/media/audio/tu_mr_s_$file"
-    }
+    fun isRecording(voice:Int) = downloadableVoice(voice)
     fun downloadableVoice(voice:Int) = voice in 0..IBRAHIM || voice==ROWWAD_VOICE
     fun audioFileName(surah:Int, ayah:Int, voice:Int):String {
         require(surah in 1..114 && ayah in 1..286 && downloadableVoice(voice))
@@ -68,7 +43,6 @@ object QuranReading {
     const val DISPLAYED_ENGLISH = 5
 
     fun recording(edition:Int):Int? = when(edition) {
-        3 -> TAQI_SURAH
         JALANDHRY -> SHAMSHAD
         SAHEEH -> IBRAHIM
         ROWWAD -> ROWWAD_VOICE

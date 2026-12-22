@@ -45,19 +45,20 @@ object Scheduler {
 
         Notifications.ensureChannels(context)
 
+        QuranStreak.arm(context)
         val prayerOn = Prefs.prayerAlerts(prefs)
         val qazaOn = Prefs.qazaAlerts(prefs)
 
         val city = Prefs.city(prefs)
         val settings = Prefs.settings(prefs)
 
-        val today = LocalDate.now(PK)
+        val today = LocalDate.now(city.zone)
         val yesterday = today.minusDays(1)
         val tomorrow = today.plusDays(1)
         fun timesFor(d: LocalDate) =
             PrayerTimes.forDate(d.year, d.monthValue, d.dayOfMonth, city, settings)
 
-        val now = LocalTime.now(PK)
+        val now = LocalTime.now(city.zone)
         val nowMinutes = now.hour * 60 + now.minute
 
         // Yesterday matters between midnight and Fajr: the Isha running then
@@ -78,11 +79,10 @@ object Scheduler {
         // must not leave yesterday's alarm still armed in an unused slot.
         cancelAll(context, am)
 
-        if (!Notifications.allowed(context)) return
+        if (!Notifications.allowed(context)) { NamazWidget.refresh(context); return }
 
-        val midnight = today.atStartOfDay(PK).toInstant().toEpochMilli()
         for (alert in wanted) {
-            val at = midnight + alert.at * 60_000L
+            val at = today.atStartOfDay().plusMinutes(alert.at.toLong()).atZone(city.zone).toInstant().toEpochMilli()
             // The day the PRAYER belongs to, which is not the day the alarm
             // rings on: Isha's warning rings tomorrow about today's Isha.
             // The receiver needs this to read the right set of marked
@@ -146,7 +146,7 @@ object Scheduler {
     }
 
     private fun cancelAll(context: Context, am: AlarmManager) {
-        val today = LocalDate.now(PK)
+        val today = LocalDate.now(Prefs.city(Prefs.get(context)).zone)
         for (kind in AlertKind.entries) {
             for (prayer in io.frontierlabs.namaz.core.Tracker.FARD) {
                 runCatching {

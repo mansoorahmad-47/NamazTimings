@@ -907,11 +907,35 @@ fun main() {
         check("resume inside passage", middle.start==150 && middle.end==399 && middle.indexOf(300)==150)
         check("last passage cannot advance beyond Quran", last.end==6236 && last.nextStart==null)
         check("forward scroll marks only traversed verses", QuranReading.passed(middle,3,7).toList()==listOf(153,154,155,156))
+        val z=java.time.ZoneId.of("Asia/Karachi")
+        val now=java.time.Instant.parse("2026-01-31T15:00:00Z").toEpochMilli()
+        val h=ReadingGoal.HOUR
+        val goal=ReadingGoal().choose(2,now,z)
+        val one=goal.record(2..2,now+1000,z)
+        val anchor=now+1000
+        check("goal locks on confirmation",goal.locked(now) && runCatching {goal.choose(4,now,z)}.isFailure)
+        check("first ayah anchors the reminders",one.reminders(anchor)==listOf(anchor+16*h,anchor+23*h))
+        check("rereading doesn't inflate streak",one.record(2..2,anchor+h,z).streak==0)
+        val met=one.record(3..4,anchor+3*h,z)
+        check("only one daily increment",met.streak==1 && met.record(7..8,anchor+4*h,z).streak==1)
+        check("no more reminders until next day",met.reminders(anchor+3*h)==listOf(anchor+40*h,anchor+47*h))
+        check("missing a goal breaks lock",!one.locked(anchor+24*h) && one.current(anchor+24*h).read.isEmpty())
+        check("inactive day resets streak",met.current(anchor+48*h).streak==0)
+        check("next day can reread same verses",met.record(2..3,anchor+24*h,z).streak==2)
+        var month=met
+        repeat(27) { month=month.record(2..3,anchor+(it+1)*24*h,z) }
+        check("calendar month unlock",month.streak==28 && month.locked(anchor+27*24*h) && !month.locked(anchor+28*24*h))
+        val london=City("London","England",51.5074,-.1278,country="GB",zoneName="Europe/London")
+        val ny=City("New York","NY",40.7128,-74.006,country="US",zoneName="America/New_York")
+        check("seasonal city offsets", london.offset(java.time.LocalDate.of(2026,6,1))==1.0 &&
+            london.offset(java.time.LocalDate.of(2026,1,1))==0.0)
+        check("DST overnight Fajr matches following day",
+            PrayerTimes.forDate(2026,3,7,ny).nextFajr==PrayerTimes.forDate(2026,3,8,ny).fajr)
+        check("US local solar noon",PrayerTimes.forDate(2026,7,1,ny).zuhr.minutes in 770..800)
         check("backward scroll marks nothing", QuranReading.passed(middle,7,3).isEmpty())
         check("footer counts last verse", QuranReading.passed(last,2,3).toList()==listOf(6236))
         check("Urdu editions can only play their own translation", QuranReading.urduEditions.all {
             QuranReading.translationVoice(it)==when(it) {
-                3 -> QuranReading.TAQI_SURAH
                 QuranReading.JALANDHRY -> QuranReading.SHAMSHAD
                 else -> QuranReading.DISPLAYED_URDU
             }
@@ -926,31 +950,7 @@ fun main() {
         check("matching text to speech available even for recorded works",
             QuranReading.translationVoice(QuranReading.SAHEEH,true)==QuranReading.DISPLAYED_ENGLISH &&
             QuranReading.translationVoice(QuranReading.JALANDHRY,true)==QuranReading.DISPLAYED_URDU)
-        val mishkat=QuranReading.translationVoice(3)
-        val chapterTrack=QuranReading.passageVoice(mishkat,false)
-        val paraTrack=QuranReading.passageVoice(mishkat,true)
-        check("the speaker under an ayah never plays a complete surah or para",
-            listOf(chapterTrack,paraTrack).all { QuranReading.ayahVoice(it)==QuranReading.DISPLAYED_URDU })
-        check("ayah-specific translations keep the selected audio",
-            listOf(QuranReading.SHAMSHAD,QuranReading.IBRAHIM,QuranReading.ROWWAD_VOICE,
-                QuranReading.DISPLAYED_URDU,QuranReading.DISPLAYED_ENGLISH).all { QuranReading.ayahVoice(it)==it })
-        check("Mishkat stays recorded for Surah and Para playback",
-            chapterTrack==QuranReading.TAQI_SURAH && paraTrack==QuranReading.TAQI_PARA &&
-                listOf(chapterTrack,paraTrack).all(QuranReading::isRecording))
-        check("explicit device voice and individual ayah recordings remain unchanged in Para mode",
-            listOf(QuranReading.translationVoice(3,true),QuranReading.SHAMSHAD,QuranReading.IBRAHIM,
-                QuranReading.ROWWAD_VOICE).all { QuranReading.passageVoice(it,true)==it })
-        check("separate recordings for all surahs and paras",
-            ((1..114).map { QuranReading.mishkatUrl(chapterTrack,it) } +
-             (1..30).map { QuranReading.mishkatUrl(paraTrack,it) }).distinct().size==144)
-        check("publisher-specific Mishkat files",
-            QuranReading.mishkatUrl(chapterTrack,1).endsWith("001_dTacVzr.mp3") &&
-            QuranReading.mishkatUrl(chapterTrack,2).endsWith("002.mpeg") &&
-            QuranReading.mishkatUrl(chapterTrack,63).endsWith("tu_mr_s_063.mp3") &&
-            QuranReading.mishkatUrl(paraTrack,30).endsWith("Para%2030.mp3"))
-        check("Mishkat URLs reject invalid passages",
-            runCatching { QuranReading.mishkatUrl(paraTrack,31) }.isFailure &&
-            runCatching { QuranReading.mishkatUrl(chapterTrack,0) }.isFailure)
+        check("Usmani offers translation speech only", QuranReading.translationVoice(3)==QuranReading.DISPLAYED_URDU)
         check("no narrator replaces a mismatched text", (0..7).all {
             !QuranReading.downloadableVoice(QuranReading.translationVoice(it))
         })

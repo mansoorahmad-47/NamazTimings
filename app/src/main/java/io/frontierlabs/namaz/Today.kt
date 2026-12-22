@@ -41,7 +41,7 @@ fun TodayScreen(
     // Ticks every second so the countdown visibly runs. The date is part of
     // the tick, not remembered once: leave the app open overnight and it has
     // to move on by itself.
-    val now = rememberTicker(1_000)
+    val now = rememberTicker(1_000,city.zone)
 
     val calendarDate = now.toLocalDate()
     val nowMinutes = now.hour * 60 + now.minute
@@ -106,6 +106,11 @@ fun TodayScreen(
         Box(Modifier.background(if (darkMode) PAPER else themeColor(R.color.sky))) { header() }
         PrayerHero(lang, name, next, nextStart, left, duration, name != null && name in done)
         Column(Modifier.padding(horizontal = 18.dp)) {
+            if(kotlin.math.abs(city.lat)>48) {
+                Text(lang.l("At high latitudes some times are estimates. Check your local mosque’s timetable.",
+                    "زیادہ عرض بلد پر بعض اوقات تخمینی ہیں۔ مقامی مسجد کے اوقات سے تصدیق کریں۔"),
+                    Modifier.padding(top=8.dp),color=AMBER,fontSize=12.sp)
+            }
             if (pd.dayOffset != 0) {
                 Text(S.stillPreviousDay, Modifier.padding(top = 12.dp), fontSize = 12.sp, color = AMBER)
             }

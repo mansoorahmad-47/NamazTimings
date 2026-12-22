@@ -16,20 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-/**
- * Working out which city someone is in.
- *
- * Deliberately built on the plain Android [LocationManager] rather than Google
- * Play Services. Play Services gives a better fix, but it is a large
- * dependency, it is missing from some phones, and here the extra accuracy is
- * worthless: the answer is one of 66 cities that sit tens of kilometres apart.
- * Coarse location, roughly cell-tower accurate, is already far more precise
- * than the question needs.
- *
- * That is also why the app asks for ACCESS_COARSE_LOCATION and not the precise
- * permission. Asking for someone's exact position in order to choose between
- * Peshawar and Lahore would be asking for more than the feature uses.
- */
+/** Approximate location is matched against the offline city database. */
 object LocationFinder {
 
     private const val PERMISSION = Manifest.permission.ACCESS_COARSE_LOCATION
@@ -65,8 +52,11 @@ object LocationFinder {
             ?: freshFix(context, timeoutMs)
             ?: return Result.Unavailable
 
-        val (city, km) = Cities.nearest(location.latitude, location.longitude)
-        return if (km <= Cities.MAX_TRUSTED_KM) Result.Found(city, km)
+        val (city, km) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { Places.nearest(context,location.latitude,location.longitude) }
+                .getOrElse { Cities.nearest(location.latitude,location.longitude) }
+        }
+        return if (km <= 60.0) Result.Found(city, km)
         else Result.TooFar(city, km)
     }
 

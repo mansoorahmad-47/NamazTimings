@@ -2,7 +2,7 @@
 
 # Namaz Timings
 
-**Prayer times for Pakistan — accurate, offline, and free.**
+**Local prayer times — accurate, offline, and free.**
 
 [![Download](https://img.shields.io/badge/Download-NamazTimings.apk-D9B45B?style=for-the-badge&logo=android&logoColor=white)](https://github.com/mansoorahmad-47/NamazTimings/releases/latest/download/NamazTimings.apk)
 
@@ -10,7 +10,7 @@
 [![Build](https://github.com/mansoorahmad-47/NamazTimings/actions/workflows/build-apk.yml/badge.svg)](https://github.com/mansoorahmad-47/NamazTimings/actions)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84)](#will-it-run-on-my-phone)
 
-*66 Pakistani cities · English and Urdu · No ads · No account · No tracking*
+*244 countries and territories · English and Urdu · No ads · No account · No tracking*
 
 </div>
 
@@ -105,25 +105,29 @@ and [QuranEnc’s Rowwad edition](https://quranenc.com/en/browse/english_rwwad/)
 | Fateh Muhammad Jalandhry | Shamshad Ali Khan |
 | Saheeh International | Ibrahim Walk |
 | Rowwad Translation Center | QuranEnc |
-| Mufti Taqi Usmani, Urdu | Hafiz Afzal Mishkat, by surah or para |
 
-The [Jamiat](https://www.jamiat.org.in/masters/Aasan_Tarjuma_Quran/) and
-[Noor-e-Sunnat](https://www.nooresunnat.com/Taqi%20Usmani%20Quran%20Audio%20Translation.php)
-recordings combine Arabic recitation with Mishkat’s Urdu narration. Open
-**Downloads → Audio** to play the full recording. Surahs and paras have
-separate offline files.
-
-The speaker under each ayah plays only that ayah’s translation and stops.
-For Urdu editions without separate recorded ayahs, including Taqi Usmani,
-the app reads the translation with its built-in synthetic Urdu voice.
-Pronunciation may vary. English synthesis uses an installed offline Android
-voice. The Arabic play button remains separate.
+Tap an ayah to select it. Recite and Translation start at the highlighted
+reference and continue through the passage. The speaker under the text plays
+one translation. The Arabic button on each card plays one recitation.
+The default Urdu pair is Fateh Muhammad Jalandhry with Shamshad Ali Khan.
+For editions with no matching recorded ayah, download the optional 114 MB
+Urdu voice from Reading settings or the first time you tap play.
+The app verifies the file before it can be used. Pronunciation may vary.
 
 The [MMS Urdu voice](https://huggingface.co/codebucketsolutions/bolo-mms-tts-urdu)
 is licensed for non-commercial use under CC BY-NC 4.0. Attribution and
-modifications are in [the voice license](app/src/main/assets/licenses/urdu-voice.txt).
-To reproduce the voice asset, install NumPy, ONNX and requests, then run
-`python tools/build_urdu_voice.py`.
+license details are in [the voice license](app/src/main/assets/licenses/urdu-voice.txt).
+Run `python tools/build_urdu_voice.py` to verify the remote file and prepare
+its tokens and attribution. Only the runtime and tokens ship with the app.
+
+**Quran streak.** Choose a daily goal on the Quran tab. Quran reading counts
+distinct ayahs per 24 hours from the first recorded ayah. A missed day unlocks
+the goal early. Otherwise it unlocks after one calendar month. If the goal is
+incomplete, Android schedules reminders after 16 and 23 hours. The streak is local.
+
+**Names.** Both lists offer Urdu meanings and offline synthetic Arabic
+pronunciation. The 99 names and titles of Prophet Muhammad ﷺ are a traditional
+selection. See the sources in the app assets.
 
 **Offline downloads.** Choose Downloads in a Surah or Para, or Reading
 settings → Offline downloads for the whole Quran. Text & Tafseer saves the
@@ -214,16 +218,15 @@ sensors and Android WebView. If you see a map, you can adjust the pin. Use the
 external link button to try your browser, or go back to the offline guide.
 
 **English and Urdu.** Switch in Settings. The whole interface flips to
-right-to-left in Urdu, including prayer names, month names, all 66 city names
+right-to-left in Urdu, including prayer names, month names, major Pakistani city names
 and the provinces.
 
-**66 cities** — Peshawar, Rawalpindi, Islamabad, Mardan, Kohat, Mingora (Swat),
-Lahore, Karachi, Quetta, Faisalabad, Multan, Gujranwala, Sialkot, Abbottabad,
-Bannu, D.I. Khan, Chitral, Gilgit, Skardu, Muzaffarabad, Gwadar, Turbat and the
-rest. Longitude is what moves the clock: one degree is four minutes, so
-Peshawar's Maghrib is about eleven minutes after Lahore's. Picking a big city
-instead of your own town is the main source of error in practice, which is why
-the list is long rather than tidy.
+**Offline locations.** The skippable first-run guide lets you select a language,
+country, city, translation and commentary. Tap the city header later to change
+the location. The offline index includes GeoNames populated places for Pakistan
+and cities15000 worldwide. See `tools/build_places.py`. Dates, alarms, and
+widgets use the selected local time zone. Check local calculation conventions
+in Settings, particularly at high latitudes where some times are estimates.
 
 ---
 
@@ -248,7 +251,7 @@ those.
 The app has 322 automated checks that run on every build,
 including the ones that actually catch mistakes: day length on the equinox must
 be 12h 07m at every latitude, sunrise and sunset must be symmetric about solar
-noon, prayer order must hold for all 66 cities across all 12 months, Isha must
+noon, prayer order must hold for the original cities across all 12 months, Isha must
 never end after Fajr begins, and every single day from 1900 to 2100 must
 convert to a Hijri date and back again exactly.
 
@@ -349,7 +352,7 @@ you expected and what you saw.
 
 **Developed by Mansoor Ahmad**
 
-App source code is free to use and share under the [MIT licence](LICENSE). Bundled third-party text, fonts and models retain their respective [licenses](app/src/main/assets/licenses/), including non-commercial restrictions for the Tanzil translations and Urdu MMS voice.
+App source code is free to use and share under the [MIT licence](LICENSE). Third-party text, fonts and optional models retain their respective [licenses](app/src/main/assets/licenses/), including non-commercial restrictions for the Tanzil translations and Urdu MMS voice.
 Times are calculated, not fetched.
 
 </div>
@@ -397,7 +400,7 @@ existing copy.
 ```
 app/src/main/java/io/frontierlabs/namaz/
   core/PrayerTimes.kt   the astronomy and prayer windows — pure, no I/O
-  core/Cities.kt        66 cities, and nearest-city lookup from a GPS fix
+  core/Cities.kt        Legacy city identifiers and geographic calculations
   core/Qibla.kt         great-circle bearing and distance to the Kaaba
   core/Tracker.kt       prayer day, status, completion and streak rules
   core/Strings.kt       English and Urdu text, city, month and weekday names

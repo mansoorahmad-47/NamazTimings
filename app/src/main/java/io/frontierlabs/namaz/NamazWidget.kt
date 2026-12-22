@@ -283,7 +283,7 @@ class NamazWidget : AppWidgetProvider() {
             val settings = Prefs.settings(prefs)
             val lang = Prefs.lang(prefs)
 
-            val now = LocalDateTime.now(PK)
+            val now = LocalDateTime.now(city.zone)
             val nowMinutes = now.hour * 60 + now.minute
             val calendarDate = now.toLocalDate()
 
@@ -359,7 +359,7 @@ class NamazWidget : AppWidgetProvider() {
             val city = Prefs.city(prefs)
             val settings = Prefs.settings(prefs)
 
-            val now = LocalDateTime.now(PK)
+            val now = LocalDateTime.now(city.zone)
             val nowMinutes = now.hour * 60 + now.minute
             val calendarDate: LocalDate = now.toLocalDate()
 
@@ -416,7 +416,7 @@ class NamazWidget : AppWidgetProvider() {
             val city = Prefs.city(prefs)
             val settings = Prefs.settings(prefs)
 
-            val now = LocalDateTime.now(PK)
+            val now = LocalDateTime.now(city.zone)
             val nowMinutes = now.hour * 60 + now.minute
             val date = now.toLocalDate()
 

@@ -1,0 +1,21 @@
+Offline locations
+GeoNames, https://www.geonames.org/export/ , licensed under Creative
+Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+Data sources include PK, cities15000, admin1CodesASCII and countryInfo.
+Namaz Timings filters populated places, includes original city coordinates,
+rounds coordinates, and builds a compact search index. See tools/build_places.py.
+
+Names and descriptions
+The existing Asma ul Husna data comes from AlAdhan. Urdu glosses are
+summaries for this app. See https://aladhan.com/asma-ul-husna and
+https://quranic360.com/asma-ul-husna for comparison.
+The traditional selection of names and descriptive titles of Prophet
+Muhammad (peace and blessings be upon him) is not a canonical enumeration.
+References include the Quran 9:128, 21:107, 33:21, 33:40, 33:45-46, 48:29,
+Sahih al-Bukhari 3532, Sahih Muslim 2355, and conventional lists including
+https://rahehaq.net/asma-un-nabi-99-names-of-prophet-muhammad/ and
+https://islamicnaming.com/guides/99-names-of-prophet-muhammad/
+Readings are short synthetic illustrations of Arabic pronunciation.
+Generated locally with Piper ar_JO-kareem-medium, using tools/build_name_audio.py.
+https://huggingface.co/rhasspy/piper-voices/tree/main/ar/ar_JO/kareem/medium
+Training data credit https://github.com/AliMokhammad/arabicttstrain/

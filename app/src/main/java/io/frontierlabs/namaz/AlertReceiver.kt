@@ -59,7 +59,7 @@ class AlertReceiver : BroadcastReceiver() {
         // the alarm rang on. For Isha's warning those are different days.
         val done = Prefs.readDone(prefs, y, m, d)
 
-        val now = LocalTime.now(PK)
+        val now = LocalTime.now(Prefs.city(prefs).zone)
         val nowMinutes = now.hour * 60 + now.minute
         if (!Alerts.stillRelevant(alert, nowMinutes, done)) return
 

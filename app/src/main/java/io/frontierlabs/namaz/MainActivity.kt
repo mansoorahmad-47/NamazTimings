@@ -132,7 +132,7 @@ fun AppRoot(
     var city by remember { mutableStateOf(Prefs.city(prefs)) }
     var settings by remember { mutableStateOf(Prefs.settings(prefs)) }
     var lang by remember { mutableStateOf(Prefs.lang(prefs)) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(if((context as? MainActivity)?.intent?.getBooleanExtra("quranGoal",false)==true) 2 else 0) }
     var destination by rememberSaveable { mutableStateOf("") }
     var pickingCity by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -191,7 +191,7 @@ fun AppRoot(
 
     fun saveCity(c: City) {
         city = c
-        prefs.edit().putString("city", c.name).apply()
+        Prefs.savePlace(prefs,c)
         Prefs.markSetupDone(prefs)
         // Moving 300 km west shifts every alarm by twenty minutes.
         runCatching { Scheduler.armAll(context) }
@@ -211,7 +211,7 @@ fun AppRoot(
     // instead and derives its own dates -- see TodayScreen.
     // Followed, not remembered once, so the header's Islamic date and the
     // month chart's highlight move on at midnight if the app is left open.
-    val today = rememberTicker(60_000).toLocalDate()
+    val today = rememberTicker(60_000,city.zone).toLocalDate()
     var hijriAdjust by remember(remoteVersion) { mutableIntStateOf(Prefs.hijriAdjust(prefs)) }
     var announcementClosed by remember { mutableIntStateOf(0) }
     val announcement = remember(remoteVersion, lang, announcementClosed) {
@@ -239,7 +239,7 @@ fun AppRoot(
     Language(lang) {
         val S = LocalStr.current
         if (needsSetup) {
-            WelcomeDialog(lang) { c -> saveCity(c); needsSetup = false }
+            SetupSteps(lang,prefs,::saveLang) { c -> saveCity(c); needsSetup = false }
             return@Language
         }
 
@@ -368,7 +368,7 @@ fun AppRoot(
 
 
 /**
- * The time in Pakistan, moving on by itself at every [stepMillis] boundary.
+ * Time in the selected city, moving on by itself at every [stepMillis] boundary.
  *
  * Two things make a plain `delay` loop go stale. The delay counts uptime, and
  * uptime stops while the phone sleeps with the screen off, so after unlocking
@@ -378,20 +378,20 @@ fun AppRoot(
  * return to the app reads the clock at once and restarts the loop.
  */
 @Composable
-fun rememberTicker(stepMillis: Long): LocalDateTime {
-    var now by remember { mutableStateOf(LocalDateTime.now(PK)) }
+fun rememberTicker(stepMillis: Long, zone:java.time.ZoneId): LocalDateTime {
+    var now by remember(zone) { mutableStateOf(LocalDateTime.now(zone)) }
     var resumes by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        now = LocalDateTime.now(PK)
+        now = LocalDateTime.now(zone)
         resumes++
     }
-    LaunchedEffect(stepMillis, resumes) {
+    LaunchedEffect(stepMillis, resumes,zone) {
         while (true) {
             // Pakistan is a whole number of hours from UTC, so epoch
             // boundaries are local minute and second boundaries too.
             val ms = System.currentTimeMillis()
             kotlinx.coroutines.delay(stepMillis - ms % stepMillis + 20)
-            now = LocalDateTime.now(PK)
+            now = LocalDateTime.now(zone)
         }
     }
     return now
@@ -1582,9 +1582,9 @@ fun rememberDriveSignIn(onToken: (String) -> Unit, onFail: (Int?, String?) -> Un
     }
 }
 
-/** "29 Sep, 4:05 PM" in Pakistan time. */
-private fun backupTime(millis: Long): String =
-    java.time.Instant.ofEpochMilli(millis).atZone(PK)
+/** "29 Sep, 4:05 PM" in the selected time zone. */
+private fun backupTime(millis: Long,zone:java.time.ZoneId): String =
+    java.time.Instant.ofEpochMilli(millis).atZone(zone)
         .format(java.time.format.DateTimeFormatter.ofPattern("d MMM, h:mm a", java.util.Locale.ENGLISH))
 
 /**
@@ -1747,7 +1747,7 @@ fun BackupDialog(
                             fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = GREEN,
                         )
                         Text(
-                            "${S.lastBackup}: ${if (last > 0) backupTime(last) else "—"}",
+                            "${S.lastBackup}: ${if (last > 0) backupTime(last,Prefs.city(prefs).zone) else "—"}",
                             fontSize = 12.sp, color = MUTED,
                         )
                         Text(S.driveHelp, fontSize = 12.sp, color = MUTED)
@@ -1823,127 +1823,8 @@ private fun BackupNudge(onOpen: () -> Unit, onNotNow: () -> Unit) {
 }
 
 
-/**
- * The first launch, and only the first.
- *
- * Asked once because the answer almost never changes: people pray where they
- * live. Asking every launch would be noise, and guessing silently would be
- * worse -- a wrong city is wrong by ten or twenty minutes, which is a missed
- * prayer rather than a cosmetic error.
- *
- * Location is offered first because it is one tap, but the list is offered
- * beside it, not behind it. Someone who does not want to grant location — or
- * whose phone simply cannot get a fix indoors — should not have to refuse a
- * system dialog before they are allowed to use the app. Every failure path
- * ends at the same list.
- *
- * There is no way to dismiss this without choosing. Prayer times are
- * meaningless without a place, so a "skip" would only produce an app quietly
- * showing Islamabad's times to someone in Karachi.
- */
 @Composable
-fun WelcomeDialog(lang: Lang, onDone: (City) -> Unit) {
-    val S = LocalStr.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    var picking by remember { mutableStateOf(false) }
-    var locating by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
-
-    fun locate() {
-        locating = true
-        problem = null
-        scope.launch {
-            when (val r = LocationFinder.findCity(context)) {
-                is LocationFinder.Result.Found -> onDone(r.city)
-                is LocationFinder.Result.TooFar -> {
-                    locating = false
-                    problem = S.locationTooFar
-                    picking = true
-                }
-                LocationFinder.Result.Unavailable -> {
-                    locating = false
-                    problem = S.locationFailed
-                    picking = true
-                }
-            }
-        }
-    }
-
-    val askLocation = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        // A refusal is not a dead end: it just means choosing from the list,
-        // which is what the second button does anyway.
-        if (granted) locate() else picking = true
-    }
-
-    if (picking) {
-        CityPicker(
-            lang,
-            onPick = { onDone(it) },
-            // Backing out of the list returns to the welcome screen rather
-            // than into an app with no city set.
-            onDismiss = { picking = false },
-        )
-        return
-    }
-
-    val sky = themeColor(R.color.sky)
-    Column(Modifier.fillMaxSize().background(sky).statusBarsPadding().background(PAPER)
-        .navigationBarsPadding().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().background(sky)) {
-            Box(Modifier.fillMaxWidth().height(210.dp).align(Alignment.BottomCenter)) {
-                Landscape(Modifier.matchParentSize())
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                    0f to sky, .44f to Color.Transparent)))
-            }
-            Column(Modifier.fillMaxWidth().padding(top = 30.dp, bottom = 195.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                BrandIcon(88.dp)
-                Spacer(Modifier.height(15.dp))
-                Heading(S.appName, size = 28)
-            }
-        }
-        Column(Modifier.widthIn(max = 540.dp).fillMaxWidth().padding(23.dp)) {
-            Heading(S.welcomeTitle, size = 25)
-            Spacer(Modifier.height(12.dp))
-            Text(S.welcomeBody, fontSize = 15.sp, color = MUTED, lineHeight = 23.sp)
-            Spacer(Modifier.height(22.dp))
-            if (locating) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(S.finding)
-                }
-            } else {
-                Button(onClick = {
-                    if (LocationFinder.hasPermission(context)) locate()
-                    else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = R16) {
-                    Glyph(R.drawable.ic_target, 20)
-                    Spacer(Modifier.width(10.dp))
-                    Text(S.useMyLocation)
-                }
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = { picking = true }, shape = R16, border = BorderStroke(1.dp, FAINT2),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Glyph(R.drawable.ic_pin, 19)
-                    Spacer(Modifier.width(10.dp))
-                    Text(S.chooseMyCity)
-                }
-            }
-            problem?.let { Text(it, Modifier.padding(top = 10.dp), fontSize = 13.sp, color = AMBER) }
-            Text("${S.locationPrivacy} ${S.changeAnyTime}", Modifier.padding(top = 20.dp),
-                textAlign = TextAlign.Center, color = MUTED, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-private fun BrandIcon(size: Dp) {
+internal fun BrandIcon(size: Dp) {
     // Adaptive launcher masks crop their layers. Draw the complete artwork
     // inside our own frame instead, with the active in-app palette.
     val themedContext = LocalPaletteContext.current
@@ -1996,20 +1877,26 @@ internal fun FullPage(
 }
 
 @Composable
-fun CityPicker(lang: Lang, onPick: (City) -> Unit, onDismiss: () -> Unit) {
+fun CityPicker(lang: Lang, onPick: (City) -> Unit, onDismiss: () -> Unit, initialCountry:String?=null) {
     val S = LocalStr.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var locating by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-    val results = remember(query, lang) {
-        if (lang.rtl && query.isNotBlank()) {
-            (Cities.search(query) + Cities.all.filter {
-                Strings.cityName(lang, it.name).contains(query.trim())
-            }).distinct()
-        } else Cities.search(query)
+    var country by rememberSaveable { mutableStateOf(initialCountry ?: Prefs.city(Prefs.get(context)).country) }
+    var chooseCountry by rememberSaveable {mutableStateOf(false)}
+    val countries=remember(lang) { Places.countries(context,lang) }
+    var limit by remember(country,query) {mutableIntStateOf(300)}
+    val results by produceState<List<City>?>(null,country,query,lang,limit) {
+        if(limit==300) value=null
+        value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { Places.search(context,country,query,lang,limit) }.getOrElse {
+                if(country=="PK") Cities.search(query) else emptyList()
+            }
+        }
     }
+    if(chooseCountry) CountryPicker(lang,{country=it;query="";chooseCountry=false},{chooseCountry=false})
 
     val askLocation = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -2026,6 +1913,10 @@ fun CityPicker(lang: Lang, onPick: (City) -> Unit, onDismiss: () -> Unit) {
     }
 
     FullPage(S.chooseCity, onDismiss) {
+        TextButton(onClick={chooseCountry=true}) {
+            Text(lang.l("Country","ملک")+" · "+countries.firstOrNull {it.code==country}?.label)
+            Glyph(R.drawable.ic_down,18,GREEN)
+        }
         OutlinedTextField(
             value = query, onValueChange = { query = it },
             placeholder = { Text(S.searchCity) }, leadingIcon = { Glyph(R.drawable.ic_search, 20) },
@@ -2067,19 +1958,23 @@ fun CityPicker(lang: Lang, onPick: (City) -> Unit, onDismiss: () -> Unit) {
                     Spacer(Modifier.height(4.dp))
                 }
             }
-            items(results) { c ->
+            if(results==null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            items(results.orEmpty()) { c ->
                 Row(
                     Modifier.fillMaxWidth().background(CARD).clickable { onPick(c) }
                         .padding(16.dp)
                 ) {
-                    Text(Strings.cityName(lang, c.name), Modifier.weight(1f),
+                    Text(if(lang.rtl && c.alias.isNotBlank()) c.alias else Strings.cityName(lang, c.name), Modifier.weight(1f),
                         fontSize = 15.sp)
-                    Text(Strings.provinceName(lang, c.province), fontSize = 12.sp,
+                    Text(Strings.provinceName(lang, c.province), modifier=Modifier.weight(.8f),fontSize = 12.sp,
                         color = MUTED)
                 }
                 HorizontalDivider(color = FAINT)
             }
-            if (results.isEmpty()) {
+            if ((results?.size ?: 0)>=limit) item {
+                TextButton(onClick={limit+=300}) { Text(lang.l("Show more places","مزید مقامات دیکھیں")) }
+            }
+            if (results?.isEmpty()==true) {
                 item {
                     Text(S.noCityMatched,
                         Modifier.padding(vertical = 16.dp),

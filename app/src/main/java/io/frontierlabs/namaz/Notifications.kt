@@ -12,15 +12,6 @@ import io.frontierlabs.namaz.core.Alert
 import io.frontierlabs.namaz.core.AlertKind
 import io.frontierlabs.namaz.core.Strings
 import io.frontierlabs.namaz.core.UpdateInfo
-import java.time.ZoneId
-
-/**
- * Pakistan is UTC+5 all year with no daylight saving, so a wall-clock minute
- * always maps to the same instant. Every date and alarm calculation uses this
- * zone rather than the phone's, which means the times stay right for someone
- * checking Peshawar's timetable from abroad.
- */
-val PK: ZoneId = ZoneId.of("Asia/Karachi")
 
 /**
  * Posting notifications, and the channels they go to.
