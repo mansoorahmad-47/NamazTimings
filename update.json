@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 13,
-  "latestVersionName": "2.3",
+  "latestVersionCode": 14,
+  "latestVersionName": "2.4",
   "minSupportedVersionCode": 0,
-  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.3/NamazTimings.apk",
-  "notes": "Quran and Hadith library, translation and Tafseer, complete Para reading, offline audio and Urdu voice."
+  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.4/NamazTimings.apk",
+  "notes": "Worldwide locations, guided setup, Quran playback improvements, downloadable Urdu voice, names and Quran streaks."
 }
