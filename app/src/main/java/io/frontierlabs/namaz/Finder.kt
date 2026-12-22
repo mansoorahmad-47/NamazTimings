@@ -28,6 +28,19 @@ private const val FINDER_HOST = "qiblafinder.withgoogle.com"
 private fun Uri.isFinder() = scheme == "https" && host == FINDER_HOST &&
     (port == -1 || port == 443) && userInfo == null
 
+@SuppressLint("SetJavaScriptEnabled")
+internal fun WebSettings.configureFinder(camera: Boolean, location: Boolean) {
+    javaScriptEnabled = true
+    domStorageEnabled = true
+    allowFileAccess = false
+    allowContentAccess = false
+    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+    setGeolocationEnabled(location)
+    // Google's live preview is an inline autoplay video behind the direction
+    // overlay. The user already chose Use camera before this WebView opened.
+    mediaPlaybackRequiresUserGesture = !camera
+}
+
 @Composable
 internal fun FinderButton(lang: Lang) {
     val s = LocalStr.current
@@ -64,7 +77,6 @@ internal fun FinderButton(lang: Lang) {
     if (open) FinderPage(lang) { open = false }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun FinderPage(lang: Lang, close: () -> Unit) {
     val context = LocalContext.current
@@ -105,14 +117,7 @@ private fun FinderPage(lang: Lang, close: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 factory = { ctx ->
                     WebView(ctx).apply {
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            allowFileAccess = false
-                            allowContentAccess = false
-                            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                            setGeolocationEnabled(location)
-                        }
+                        settings.configureFinder(camera, location)
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                 if (!request.isForMainFrame || request.url.isFinder()) return false

@@ -10,6 +10,8 @@ import io.frontierlabs.namaz.core.ThemeMode
 import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
+import android.webkit.WebChromeClient
+import android.webkit.WebView
 import android.view.accessibility.AccessibilityNodeInfo
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
@@ -18,6 +20,8 @@ import android.os.Bundle
 import io.frontierlabs.namaz.core.Backup
 import io.frontierlabs.namaz.core.Deen
 import io.frontierlabs.namaz.core.QuranReading
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Offline smoke checks against the installed APK. No account, permissions or live backup. */
 class LibraryChecks : Instrumentation() {
@@ -32,6 +36,10 @@ class LibraryChecks : Instrumentation() {
         val result = runCatching {
             if (readerMode=="backup") {
                 checkBackupScheduling()
+                return@runCatching
+            }
+            if (readerMode=="finder") {
+                checkFinderPreview()
                 return@runCatching
             }
             val db = Library.open(targetContext)
@@ -119,6 +127,7 @@ class LibraryChecks : Instrumentation() {
         finish(if (result.isSuccess) Activity.RESULT_OK else Activity.RESULT_CANCELED,
             Bundle().apply { putString("stream", result.exceptionOrNull()?.stackTraceToString()
                 ?: if (readerMode=="backup") "Drive backup scheduling checks passed."
+                   else if (readerMode=="finder") "Finder inline video advanced without a play gesture."
                    else "Library, search, progress restore and daily job checks passed.") })
     }
 
@@ -142,6 +151,53 @@ class LibraryChecks : Instrumentation() {
             check(BackupJob.updateSchedule(context, enabled = false))
         }
         check(scheduler.allPendingJobs.none { it.service == daily.service })
+    }
+
+    // Exercise the same inline video and MediaStream as Finder without
+    // accessing the camera, sending a location or contacting a website.
+    private fun checkFinderPreview() {
+        check(targetContext.packageName.endsWith(".setupqa"))
+        val activity = startActivitySync(Intent(targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val frames = CountDownLatch(1)
+        lateinit var preview: WebView
+        try {
+            runOnMainSync {
+                preview = WebView(activity)
+                activity.setContentView(preview)
+                preview.settings.configureFinder(camera = false, location = false)
+                check(preview.settings.mediaPlaybackRequiresUserGesture)
+                preview.settings.configureFinder(camera = true, location = false)
+                check(!preview.settings.mediaPlaybackRequiresUserGesture)
+                preview.webChromeClient = object : WebChromeClient() {
+                    override fun onReceivedTitle(view: WebView, title: String?) {
+                        if (title == "frames-playing") frames.countDown()
+                    }
+                }
+                preview.loadDataWithBaseURL("https://preview.invalid/", """
+                    <video autoplay playsinline muted></video>
+                    <script>
+                    const v = document.querySelector('video');
+                    const c = document.createElement('canvas');
+                    const ctx = c.getContext('2d');
+                    v.srcObject = c.captureStream(15);
+                    setInterval(() => {
+                      ctx.fillStyle = (Date.now() % 200 < 100) ? 'green' : 'blue';
+                      ctx.fillRect(0,0,c.width,c.height);
+                      if (!v.paused && v.videoWidth > 0 && v.currentTime > 0.2)
+                        document.title = 'frames-playing';
+                    }, 80);
+                    </script>
+                """.trimIndent(), "text/html", "UTF-8", null)
+            }
+            check(frames.await(15, TimeUnit.SECONDS)) { "Video did not start automatically" }
+        } finally {
+            runOnMainSync {
+                activity.setContentView(android.view.View(activity))
+                preview.destroy()
+                activity.finish()
+            }
+        }
     }
     /** Real single-verse downloads in the isolated QA app only. */
     private fun audioSmoke(db:Library) {
