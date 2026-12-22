@@ -36,6 +36,7 @@ object Prefs {
     fun readDone(prefs: SharedPreferences, y: Int, m: Int, d: Int): Set<String> =
         prefs.getStringSet(dateKey(y, m, d), null)?.toSet() ?: emptySet()
 
+    @Synchronized
     fun writeDone(prefs: SharedPreferences, y: Int, m: Int, d: Int, value: Set<String>) {
         val day = "%04d-%02d-%02d".format(y, m, d)
         // Every change is remembered as "not backed up yet", whether or not

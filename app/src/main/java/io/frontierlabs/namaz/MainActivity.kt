@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
         // sat in the background, or a permission that was granted in
         // Android's settings rather than in the app.
         runCatching { Scheduler.armAll(this) }
+        runCatching { BackupJob.ensureDaily(this) }
         SelfUpdate.appVisible = true
     }
 
@@ -132,6 +133,7 @@ fun AppRoot(
     var settings by remember { mutableStateOf(Prefs.settings(prefs)) }
     var lang by remember { mutableStateOf(Prefs.lang(prefs)) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var destination by rememberSaveable { mutableStateOf("") }
     var pickingCity by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var update by remember { mutableStateOf<UpdateDecision?>(null) }
@@ -285,7 +287,10 @@ fun AppRoot(
 
                 if (tab == 1 || tab == 3) header()
                 when (tab) {
-                    0 -> TodayScreen(city, settings, prefs, lang, dataVersion, header)
+                    0 -> TodayScreen(city, settings, prefs, lang, dataVersion, header) {
+                        destination = it
+                        tab = 4
+                    }
                     1 -> MonthScreen(
                         city, settings, shownYear, shownMonth, lang,
                         isCurrentMonth = shownMonth == today.monthValue && shownYear == today.year,
@@ -293,7 +298,13 @@ fun AppRoot(
                         onMonth = { shownMonth = it },
                         onYear = { shownYear = it },
                     )
-                    2 -> HijriScreen(
+                    2, 4 -> key(tab) {
+                        LibraryScreen(prefs, lang, tab == 2, destination,
+                            onHijri = { tab = 5 }, onBackup = { showBackup = true })
+                    }
+                    5 -> {
+                        androidx.activity.compose.BackHandler { tab = 4 }
+                        HijriScreen(
                         today = today,
                         lang = lang,
                         adjust = hijriAdjust,
@@ -301,12 +312,13 @@ fun AppRoot(
                             hijriAdjust = it
                             Prefs.setHijriAdjust(prefs, it)
                         },
-                    )
+                        )
+                    }
                     else -> QiblaScreen(city, lang)
                 }
             }
             HorizontalDivider(color = FAINT)
-            BottomTabs(tab) { tab = it }
+            BottomTabs(if (tab == 5) 4 else tab) { destination = ""; tab = it }
         }
 
         if (pickingCity) {
@@ -324,6 +336,7 @@ fun AppRoot(
                 onSave = { st, l -> saveSettings(st); saveLang(l); showSettings = false },
                 onDismiss = { showSettings = false },
                 onOpenBackup = { showSettings = false; showBackup = true },
+                onOpenReading = { showSettings = false; destination = "settings"; tab = 2 },
                 lastCheck = lastCheck,
                 onCheckForUpdates = {
                     val result = lastCheck
@@ -1611,12 +1624,13 @@ fun BackupDialog(
             on = true
             needsSignIn = false
             Prefs.setDriveBackupOn(prefs, true)
+            BackupJob.ensureDaily(context)
             last = Prefs.lastBackup(prefs)
             account = Prefs.backupAccount(prefs)
             message = if (outcome.restoredDays > 0)
                 "${outcome.restoredDays} ${S.restoredDays}" else null
             messageIsError = false
-            if (outcome.restoredDays > 0) onRestored()
+            onRestored()
         } else {
             // Signed in, but Drive said no. The detail ("list failed: 403")
             // is what tells the developer the Drive API is not enabled.
@@ -1663,16 +1677,16 @@ fun BackupDialog(
     fun turnOff(delete: Boolean) {
         busy = true
         scope.launch {
-            if (delete) {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    DriveBackup.silentToken(context)?.let { DriveBackup.deleteBackup(it) }
-                }
-            }
             Prefs.setDriveBackupOn(prefs, false)
+            BackupJob.ensureDaily(context)
+            val removed = !delete || kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                DriveBackup.silentToken(context)?.let { DriveBackup.deleteBackup(it) } == true
+            }
             Prefs.setBackupAccount(prefs, null)
             on = false
             busy = false
-            message = null
+            messageIsError = !removed
+            message = if (removed) null else "Google Drive · " + S.signInFailed
         }
     }
 
@@ -1736,6 +1750,7 @@ fun BackupDialog(
                             "${S.lastBackup}: ${if (last > 0) backupTime(last) else "—"}",
                             fontSize = 12.sp, color = MUTED,
                         )
+                        Text(S.driveHelp, fontSize = 12.sp, color = MUTED)
                         if (needsSignIn) {
                             Spacer(Modifier.height(6.dp))
                             Text(S.signInAgain, fontSize = 12.sp, color = AMBER)
@@ -2085,6 +2100,7 @@ fun SettingsDialog(
     onSave: (Settings, Lang) -> Unit,
     onDismiss: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenReading: () -> Unit,
     lastCheck: UpdateDecision?,
     onCheckForUpdates: () -> Unit,
 ) {
@@ -2197,6 +2213,11 @@ fun SettingsDialog(
                 }
                 Text(S.methodNote, fontSize = 12.sp, color = MUTED)
             }
+            Spacer(Modifier.height(18.dp))
+            SectionLabel(S.tabQuran, R.drawable.ic_book)
+            LibraryRow(currentLang.l("Reading settings", "مطالعے کی ترتیبات"),
+                currentLang.l("Translation, Tafseer, fonts and search", "ترجمہ، تفسیر، فونٹ اور تلاش"),
+                onClick = onOpenReading)
             Spacer(Modifier.height(18.dp))
             SectionLabel(S.backupSection, R.drawable.ic_cloud)
             Panel(Modifier.fillMaxWidth()) {

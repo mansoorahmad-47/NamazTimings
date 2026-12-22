@@ -8,8 +8,11 @@ data.
 
 ## What stays on your phone
 
-Your city, language, settings and every prayer you mark are stored on your
-phone. Prayer times are calculated on the phone and never need the internet.
+Your city, language, settings, prayer history, Quran reading and study
+progress, bookmarks and Tasbeeh count are stored on your phone. Android’s
+device backup may include app preferences if enabled. The library database
+and downloaded materials are excluded from device backup. Prayer times
+are calculated on the phone and never need the internet.
 
 ## What leaves your phone, and only when
 
@@ -23,19 +26,33 @@ phone. Prayer times are calculated on the phone and never need the internet.
   the site can use the camera and approximate location during that session.
   Namaz Timings does not save camera images. Close the finder to end the
   session. If you open the site in your browser, its permissions apply.
-- **Optional Google Drive backup — only if you sign in.** If you choose
-  *Settings → Streak backup → Sign in with Google*, the prayers you have
-  marked are copied to a hidden app folder in **your own** Google Drive
-  (Google's `drive.appdata` permission). Only this app can open that folder;
-  it cannot see any of your other Drive files, and the developer cannot see
-  the backup at all. Nothing passes through any server except Google's. The
-  app also reads your Google account's email address, only to show you which
-  account the backup is in.
+- **Library and audio.** Typed searches and related results run on the
+  phone. The app keeps no search log. Optional translations download from
+  GitHub or Tanzil. Tafseer and Riyad as-Salihin download from GitHub.
+  Recitation and translation audio stream or download from EveryAyah,
+  QuranEnc, Jamiat Ulama-i-Hind or Noor-e-Sunnat. Synthesized speech runs
+  locally using the built-in Urdu voice or an installed Android voice.
+  Requests reveal your IP address and the file,
+  which may identify a chapter or verse. Opening Sirat ul Jinan or a source
+  link visits the provider’s website.
+- **Voice search.** The microphone opens your phone’s speech recognizer.
+  The app requests offline recognition. Your speech provider may process
+  audio online according to its settings. The app receives the transcript
+  and does not store a recording.
+- **Optional Google Drive backup.** When enabled, the app syncs your prayer
+  history, reading and study positions, completion marks, bookmarks and
+  reading preferences to your private Drive app folder. This includes users
+  who already enabled prayer backup. Android schedules a daily sync and a
+  sync after changes when the app goes into the background. The app uses
+  Google’s `drive.appdata` permission, which limits access to this app’s
+  folder. The developer cannot access your backup. The app reads your
+  Google account email address to display the backup account.
+  This backup excludes searches, texts, audio and the Tasbeeh count.
 
 ## Your choices
 
 - Everything above except the update check is optional.
-- **Turn off and delete the backup** in *Settings → Streak backup* removes the
+- **Turn off and delete the backup** in *More → Back up prayers and reading* removes the
   backup from your Drive. You can also remove the app's access at any time at
   [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 - Uninstalling the app deletes everything it stored on your phone.

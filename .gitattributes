@@ -1,0 +1,5 @@
+# Preserve bytes of upstream texts, licenses and packaged data.
+app/src/main/assets/** -text
+*.onnx binary
+*.pack binary
+*.ttf binary

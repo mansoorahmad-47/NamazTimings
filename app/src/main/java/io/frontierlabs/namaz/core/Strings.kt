@@ -20,6 +20,8 @@ data class Str(
     val tabToday: String,
     val tabMonth: String,
     val tabQibla: String,
+    val tabQuran: String,
+    val tabMore: String,
     val settings: String,
     val tapToChange: String,
     val done: String,
@@ -54,7 +56,7 @@ data class Str(
     val markPrayed: String,
     val prayerTimes: String,
     val prayer: String,
-    val azan: String,
+    val starts: String,
     val qazaAt: String,
     val qazaOwed: String,
     val tapToMark: String,
@@ -245,7 +247,7 @@ object Strings {
         appName = "Namaz Timings",
         tabToday = "Today",
         tabMonth = "Month",
-        tabQibla = "Qibla",
+        tabQibla = "Qibla", tabQuran = "Quran", tabMore = "More",
         settings = "Settings",
         tapToChange = "tap to change",
         done = "Done",
@@ -278,7 +280,7 @@ object Strings {
         markPrayed = "Mark as prayed",
         prayerTimes = "Prayer times",
         prayer = "PRAYER",
-        azan = "AZAN",
+        starts = "STARTS",
         qazaAt = "QAZA",
         qazaOwed = "qaza — owed",
         tapToMark = "Tap a prayer to mark it prayed. Tap again to undo. " +
@@ -438,11 +440,9 @@ object Strings {
             "from the website instead.",
         downloadInBrowser = "Download from website",
 
-        backupSection = "STREAK BACKUP",
-        backupTitle = "Keep your streaks safe",
-        backupIntro = "Your streaks are stored only on this phone. If the app is " +
-            "uninstalled or the phone is lost, they are gone. Both ways below are " +
-            "free, and both are entirely your choice.",
+        backupSection = "PROGRESS BACKUP",
+        backupTitle = "Back up prayers and reading",
+        backupIntro = "Keep your prayer history, Quran reading, study progress, bookmarks and reading preferences when you change phones.",
         backupOff = "Not backed up",
         androidBackupTitle = "ANDROID'S GOOGLE BACKUP",
         androidBackupOn = "On for this phone",
@@ -453,10 +453,7 @@ object Strings {
             "Settings → Google → Backup (on some phones: System → Backup).",
         openSettings = "Open phone settings",
         driveTitle = "BACK UP TO YOUR GOOGLE DRIVE",
-        driveHelp = "Sign in with Google and your streaks are saved to a hidden " +
-            "folder in your own Drive whenever they change. Only this app can open " +
-            "it — not other apps, and not the developer. After reinstalling, sign " +
-            "in again and they come back. You can turn it off any time.",
+        driveHelp = "Sign in to restore and back up your progress in a private Drive folder. The app checks daily when online and saves changes when you leave. Sign in again after reinstalling.",
         driveUnavailable = "Google sign-in isn't available on this phone. Use " +
             "Android's backup above instead.",
         signInGoogle = "Sign in with Google",
@@ -477,15 +474,15 @@ object Strings {
         turnOffDelete = "Turn off and delete the backup",
         noThanks = "No thanks",
         notNow = "Not now",
-        nudgeText = "Your streaks are only on this phone.",
-        nudgeAction = "Keep them safe",
+        nudgeText = "Your progress is only on this phone.",
+        nudgeAction = "Back up progress",
     )
 
     val UR = Str(
         appName = "نماز اوقات",
         tabToday = "آج",
         tabMonth = "مہینہ",
-        tabQibla = "قبلہ",
+        tabQibla = "قبلہ", tabQuran = "قرآن", tabMore = "مزید",
         settings = "ترتیبات",
         tapToChange = "تبدیل کرنے کے لیے دبائیں",
         done = "مکمل",
@@ -518,7 +515,7 @@ object Strings {
         markPrayed = "ادا شدہ نشان لگائیں",
         prayerTimes = "نماز کے اوقات",
         prayer = "نماز",
-        azan = "اذان",
+        starts = "آغاز",
         qazaAt = "قضا",
         qazaOwed = "قضا — واجب الادا",
         tapToMark = "نماز ادا کرنے کے بعد اس پر دبائیں۔ واپس لینے کے لیے دوبارہ دبائیں۔ " +
@@ -674,11 +671,9 @@ object Strings {
             "کر سکتے ہیں۔",
         downloadInBrowser = "ویب سائٹ سے ڈاؤن لوڈ کریں",
 
-        backupSection = "اسٹریک کا بیک اپ",
-        backupTitle = "اپنی اسٹریک محفوظ رکھیں",
-        backupIntro = "آپ کی اسٹریک صرف اس فون میں محفوظ ہے۔ اگر ایپ ان انسٹال ہو " +
-            "جائے یا فون گم ہو جائے تو یہ ختم ہو جائے گی۔ نیچے دیے گئے دونوں طریقے " +
-            "مفت ہیں، اور دونوں مکمل طور پر آپ کی مرضی پر ہیں۔",
+        backupSection = "پیش رفت کا بیک اپ",
+        backupTitle = "نماز اور مطالعے کا بیک اپ",
+        backupIntro = "اپنی نمازوں، تلاوت، مطالعے، بُک مارکس اور مطالعے کی ترتیبات کو نئے فون پر بھی محفوظ رکھیں۔",
         backupOff = "بیک اپ نہیں ہو رہا",
         androidBackupTitle = "اینڈرائیڈ کا گوگل بیک اپ",
         androidBackupOn = "اس فون پر آن ہے",
@@ -689,10 +684,7 @@ object Strings {
             "ملے گا (کچھ فونز میں: سسٹم ← بیک اپ)۔",
         openSettings = "فون کی سیٹنگز کھولیں",
         driveTitle = "اپنی گوگل ڈرائیو میں بیک اپ",
-        driveHelp = "گوگل سے سائن ان کریں، اور جب بھی آپ کی اسٹریک بدلے گی وہ آپ کی " +
-            "اپنی ڈرائیو کے ایک پوشیدہ فولڈر میں محفوظ ہو جائے گی۔ اسے صرف یہ ایپ " +
-            "کھول سکتی ہے — نہ دوسری ایپس، نہ ڈویلپر۔ دوبارہ انسٹال کرنے کے بعد " +
-            "سائن ان کریں اور سب واپس آ جائے گا۔ آپ اسے کسی بھی وقت بند کر سکتے ہیں۔",
+        driveHelp = "اپنی پیش رفت بحال کرنے اور محفوظ رکھنے کے لیے گوگل سے سائن ان کریں۔ انٹرنیٹ دستیاب ہونے پر روزانہ اور ایپ چھوڑتے وقت تبدیلیاں آپ کی ڈرائیو کے نجی فولڈر میں محفوظ ہوتی ہیں۔",
         driveUnavailable = "اس فون پر گوگل سائن ان دستیاب نہیں۔ اس کی بجائے اوپر " +
             "والا اینڈرائیڈ بیک اپ استعمال کریں۔",
         signInGoogle = "گوگل سے سائن ان کریں",
@@ -713,7 +705,7 @@ object Strings {
         turnOffDelete = "بند کریں اور بیک اپ مٹا دیں",
         noThanks = "نہیں، شکریہ",
         notNow = "ابھی نہیں",
-        nudgeText = "آپ کی اسٹریک صرف اس فون میں ہے۔",
+        nudgeText = "آپ کی پیش رفت صرف اس فون میں ہے۔",
         nudgeAction = "محفوظ کریں",
     )
 
@@ -721,12 +713,12 @@ object Strings {
 
     /** Every field, in declaration order. Used by the translation tests. */
     fun fields(s: Str): List<String> = listOf(
-        s.appName, s.tabToday, s.tabMonth, s.tabQibla, s.settings, s.tapToChange,
+        s.appName, s.tabToday, s.tabMonth, s.tabQibla, s.tabQuran, s.tabMore, s.settings, s.tapToChange,
         s.done, s.cancel, s.save, s.close,
         s.fajr, s.zuhr, s.asr, s.maghrib, s.isha, s.sunrise, s.tahajjud,
         s.ishraq, s.chasht, s.sehriStarts, s.sehriEnds, s.iftar, s.avoidPrayer,
         s.currentPrayer, s.noPrayerDue, s.started, s.becomesQazaAt, s.left,
-        s.upNext, s.beginsIn, s.markedAsPrayed, s.markPrayed, s.prayerTimes, s.prayer, s.azan, s.qazaAt,
+        s.upNext, s.beginsIn, s.markedAsPrayed, s.markPrayed, s.prayerTimes, s.prayer, s.starts, s.qazaAt,
         s.qazaOwed, s.tapToMark, s.alsoToday,
         s.streak, s.day, s.days, s.ofFiveToday, s.allFivePrayed,
         s.completeAllFive, s.pastDays, s.pastDaysHelp, s.today,

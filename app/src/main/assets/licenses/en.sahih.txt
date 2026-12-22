@@ -1,0 +1,17 @@
+Source https://tanzil.net/trans/en.sahih
+Tanzil translations repository and terms https://tanzil.net/trans/
+For non-commercial use only. File downloaded on request.
+SHA-256 a1778a1a56695d9b59ae910809ec46d9f4a55f05961de51cd56e6ebcf9040883
+
+
+# --------------------------------------------------------------------
+#
+#  Quran Translation
+#  Name: Saheeh International
+#  Translator: Saheeh International
+#  Language: English
+#  ID: en.sahih
+#  Last Update: April 24, 2011
+#  Source: Tanzil.net
+#
+# --------------------------------------------------------------------

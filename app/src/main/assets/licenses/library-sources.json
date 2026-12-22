@@ -1,0 +1,138 @@
+{
+  "quran2.txt": {
+    "url": "https://tanzil.net/pub/download/index.php?quranType=uthmani&outType=txt-2&agree=true&marks=true&sajdah=true&rub=true&tatweel=true",
+    "sha256": "7f30c647331a61100ebf24a80507dc0fcdd9f2df97f1312b5b2dfcb982a7f326"
+  },
+  "meta.xml": {
+    "url": "https://tanzil.net/res/text/metadata/quran-data.xml",
+    "sha256": "8867c1d88191472adec9db694b3cd9f135b1a2ef580574d32cf888dcb22c5c7a"
+  },
+  "quranNames": {
+    "url": "https://www.dawateislami.net/quran/surah-al-baqarah/ayat-2/translation-1/tafseer",
+    "sha256": "75ecf5c8215235429ec1e1fe0b5b4d624448b3bcfbea487bf2de10697681532a"
+  },
+  "trans.json": {
+    "url": "https://quran-json.risanb.com/translations/index.json",
+    "sha256": "3e595ec590bcd4e5eac01fae49ab4442f14ed748148ff7c9d528182a85e4d9de"
+  },
+  "qsource": {
+    "url": "https://raw.githubusercontent.com/risan/quran-json/main/LICENSE.txt",
+    "sha256": "7abe19ec9bb73b36141b999b861d24ad855e808bafe0f81e84cce28556f6c297"
+  },
+  "ur-kanzuliman.json": {
+    "url": "https://quran-json.risanb.com/translations/ur-kanzuliman/quran.json",
+    "sha256": "a2808f3089cd945fac294958b79db16669d4e834fe2de0d9046b43807fa13fe9"
+  },
+  "ur-mahmudulhasan.json": {
+    "url": "https://quran-json.risanb.com/translations/ur-mahmudulhasan/quran.json",
+    "sha256": "abf6280a5fbdc286e7af09cdcede9e8ccfd9c838fcf4d9e79701c692409e75dc"
+  },
+  "ur-junagarhi.json": {
+    "url": "https://quran-json.risanb.com/translations/ur-junagarhi/quran.json",
+    "sha256": "7d809efe8850f45c1893ff7dc25e2de3ad7a9352a08f5c705648ad110d677284"
+  },
+  "en-pickthall.json": {
+    "url": "https://quran-json.risanb.com/translations/en-pickthall/quran.json",
+    "sha256": "4860928bde0e064838774b382f1cdbce92918c960a83136f6369e5b3cd675e76"
+  },
+  "en-yusuf-ali.json": {
+    "url": "https://quran-json.risanb.com/translations/en-yusuf-ali/quran.json",
+    "sha256": "cc43e87c4759cdc87506a09976e20d9fffe8eae73235e908afaed644273cf913"
+  },
+  "en-saheeh.json": {
+    "url": "https://quran-json.risanb.com/translations/en-saheeh/quran.json",
+    "sha256": "2537eee2a6808b03e619d509bb997ff5f9bd8f0c4aa974e1290ab6c406fdb68a"
+  },
+  "rowwad.xml": {
+    "url": "https://quranenc.com/downloads/xml/english_rwwad_v1.0.22-xml.1.xml",
+    "sha256": "973a674fe81c2394212ba6a947b7c0b54d44b9d9e5181d3d899765d100e5c7f5"
+  },
+  "99": {
+    "url": "https://api.aladhan.com/v1/asmaAlHusna",
+    "sha256": "aeeb23b39c8f4b26eccf7f3641dedff6c3f36352e1f5b5cc333d474ca68a1cbf"
+  },
+  "hlic": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/LICENSE",
+    "sha256": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e"
+  },
+  "eng-bukhari.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/eng-bukhari.json",
+    "sha256": "b3a10b8d50949e86cec82b0d323ce0eae3e2f713fa2f3daa5361638feb795988"
+  },
+  "ara-bukhari.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/ara-bukhari.json",
+    "sha256": "e34a3402889ca378871da3c5984b7875c680920e93f1c8738ac7afe502179562"
+  },
+  "urd-bukhari.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/urd-bukhari.json",
+    "sha256": "9b7a2741bc92714c7042e035749aaed1635168e9be72f8861020dc8c59ce873e"
+  },
+  "eng-muslim.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/eng-muslim.json",
+    "sha256": "2ef51a2a1980fb91e395fbf1580cc9c9413297f54bb8cad271e1499417299488"
+  },
+  "ara-muslim.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/ara-muslim.json",
+    "sha256": "194073b24090c5368e4d14a3f55c9e0ef144c7437bd7e5aa83aa4d2bc54a8ea0"
+  },
+  "urd-muslim.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/urd-muslim.json",
+    "sha256": "5fb1f4c4a97a3ee282768ed48d7d97bc9dbc4223ac218307449849c1f7a09049"
+  },
+  "eng-abudawud.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/eng-abudawud.json",
+    "sha256": "f6bcf73ad96d2f28296232e201e12963e7b3dd5325572fb88365edbbfb0ecd40"
+  },
+  "ara-abudawud.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/ara-abudawud.json",
+    "sha256": "216139c5f40a8147e700d62ffa3b5b2fe45d0e034f86941a193c598c10056189"
+  },
+  "urd-abudawud.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/urd-abudawud.json",
+    "sha256": "44b23f53065a4e4e8128f76aebaf129292410ad323897a8eeb4c5f82fceaa8bd"
+  },
+  "eng-tirmidhi.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/eng-tirmidhi.json",
+    "sha256": "f64f1a5e6f2614e164e3b10138412af322d3959011bf84d67f428f79b3858afb"
+  },
+  "ara-tirmidhi.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/ara-tirmidhi.json",
+    "sha256": "408028cd56329ed78edbe3ad443beb96b58e16c3e5bd49f9bc7b0eac77c8820f"
+  },
+  "urd-tirmidhi.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/urd-tirmidhi.json",
+    "sha256": "e9e8b32660a8a9c4e25c6c344149e8c9429e1aa90e2d5414029b9727ffb53006"
+  },
+  "eng-nasai.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/eng-nasai.json",
+    "sha256": "4f2aaca4229b96210fdaa887915c69ba99dda8726816856cc8660e996b6b3a1f"
+  },
+  "ara-nasai.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/ara-nasai.json",
+    "sha256": "c705983c19bb089c87cd6531aff609bd94d862183ed0859115b0ff991826a956"
+  },
+  "urd-nasai.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/urd-nasai.json",
+    "sha256": "20259f08c643c56a8274416f21591ff880c685f4fa3e5712275750cca15bc5ae"
+  },
+  "eng-ibnmajah.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/eng-ibnmajah.json",
+    "sha256": "5e9479efd403e935ddcf746a709b2727d535a41fe1f496deadc8a43f1d103cd7"
+  },
+  "ara-ibnmajah.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/ara-ibnmajah.json",
+    "sha256": "b406e6be81588ab0ec1ddbed32f5fd95bbcdda242c460d88331e82eb5c2bc0aa"
+  },
+  "urd-ibnmajah.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/urd-ibnmajah.json",
+    "sha256": "4dfa5332cb7cc1fafab2852c981798ed6a26718aeb6f23d267b810e640e6b7b5"
+  },
+  "eng-nawawi.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/eng-nawawi.json",
+    "sha256": "3c8124e3f633a576d1fb6e6a9cb352e162436781b15bc78188c28203ff08743d"
+  },
+  "ara-nawawi.json": {
+    "url": "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/ara-nawawi.json",
+    "sha256": "91f559b90422005b768bb449426d87d2e6fabbb43ac3a31e5c24c50ca77465e6"
+  }
+}

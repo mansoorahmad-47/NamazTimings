@@ -213,12 +213,12 @@ internal fun CityHeader(
 @Composable
 internal fun BottomTabs(selected: Int, onSelect: (Int) -> Unit) {
     val s = LocalStr.current
-    val icons = listOf(R.drawable.ic_home, R.drawable.ic_calendar, R.drawable.ic_isha, R.drawable.ic_qibla)
+    val icons = listOf(R.drawable.ic_home, R.drawable.ic_calendar, R.drawable.ic_book, R.drawable.ic_qibla, R.drawable.ic_more)
     Row(
         Modifier.fillMaxWidth().background(themeColor(R.color.bar)).navigationBarsPadding()
             .selectableGroup().padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        listOf(s.tabToday, s.tabMonth, s.tabHijri, s.tabQibla).forEachIndexed { i, label ->
+        listOf(s.tabToday, s.tabMonth, s.tabQuran, s.tabQibla, s.tabMore).forEachIndexed { i, label ->
             val on = selected == i
             val tint = if (!on) MUTED else if (darkMode) GOLD else GREEN
             Column(

@@ -18,9 +18,34 @@ import io.frontierlabs.namaz.core.Backup
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import org.json.JSONObject
+
+/** Keep the original days object readable by the existing prayer backup parser. */
+internal data class ProgressFile(
+    val days: Map<String, Set<String>> = emptyMap(),
+    val library: Map<String, Backup.Entry> = emptyMap(),
+) {
+    fun encode(): String = JSONObject(Backup.serialize(days))
+        .put("library", JSONObject(library.mapValues { it.value.encode() })).toString()
+
+    companion object {
+        fun decode(raw: String): ProgressFile {
+            val root = JSONObject(raw)
+            require(root.getString("app") == "NamazTimings" && root.getInt("format") == 1)
+            val days = root.getJSONObject("days")
+            val records = if (root.has("library")) root.getJSONObject("library") else JSONObject()
+            val saved = records.keys().asSequence().associateWith { key ->
+                Backup.entry(key, records.getString(key)) ?: error("Unknown reading record")
+            }
+            val parsed = Backup.parse(JSONObject().put("app", "NamazTimings").put("days", days).toString())
+            require(parsed != null && parsed.size == days.length()) { "Invalid prayer records" }
+            return ProgressFile(parsed, saved)
+        }
+    }
+}
 
 /**
- * Optional backup of streaks to the user's own Google Drive.
+ * Optional backup of prayer and reading progress to the user's own Google Drive.
  *
  * Off until someone chooses to sign in, and it stays their choice: the app
  * works exactly the same without it.
@@ -114,27 +139,35 @@ object DriveBackup {
      * core.Backup.merge), write the merge to the phone, upload it.
      * Blocking; never throws.
      */
-    fun sync(context: Context, token: String): Outcome = runCatching {
+    @Synchronized
+    fun sync(context: Context, token: String, background: Boolean = false): Outcome = runCatching {
         val prefs = Prefs.get(context)
-        val local = Prefs.allDone(prefs)
-        val dirty = Prefs.backupDirty(prefs)
+        // A queued background task may acquire this lock after backup was disabled.
+        if (background && !Prefs.driveBackupOn(prefs)) return Outcome(true)
 
         val fileId = findFile(token)
         // A backup that exists but cannot be read -- dropped connection,
         // damaged file -- stops the sync. Carrying on would upload this
         // phone's days over it, and on a freshly reinstalled phone that is
         // exactly the history the backup exists to protect.
-        val remote = if (fileId == null) emptyMap()
-            else Backup.parse(download(token, fileId)) ?: error("backup unreadable")
+        val raw = fileId?.let { download(token, it) ?: error("backup unreadable") }
+        val (remote, saved) = raw?.let { ProgressFile.decode(it) } ?: ProgressFile()
+        val progress = Backup.mergeLibrary(ReadingStore.entries(prefs), saved)
+        val local = Prefs.allDone(prefs)
+        val dirty = Prefs.backupDirty(prefs)
         val merged = Backup.merge(local, remote, dirty)
 
         // Days the phone did not have, or had differently, and now takes
         // from the backup -- the ones a reinstall gets back.
         val restored = merged.count { (day, set) -> local[day] != set && set.isNotEmpty() }
-        Prefs.replaceAllDone(prefs, merged)
-
-        upload(token, fileId, Backup.serialize(merged))
-        Prefs.clearBackupDirty(prefs, dirty)
+        upload(token, fileId, ProgressFile(merged, progress).encode())
+        ReadingStore.restore(prefs, progress)
+        // A prayer can be toggled while the network request is in flight.
+        synchronized(Prefs) {
+            val latest = Prefs.allDone(prefs)
+            Prefs.replaceAllDone(prefs, merged.filterKeys { latest[it] == local[it] })
+            Prefs.clearBackupDirty(prefs, dirty.filter { latest[it] == local[it] }.toSet())
+        }
         Prefs.setLastBackup(prefs, System.currentTimeMillis())
         if (Prefs.backupAccount(prefs) == null) Prefs.setBackupAccount(prefs, email(token))
         if (restored > 0) runCatching { NamazWidget.refresh(context) }
@@ -142,6 +175,7 @@ object DriveBackup {
     }.getOrElse { Outcome(false, detail = it.message) }
 
     /** Remove the backup from Drive entirely, for someone switching it off. */
+    @Synchronized
     fun deleteBackup(token: String): Boolean = runCatching {
         val id = findFile(token) ?: return@runCatching true
         val c = open("$API/files/$id", token, "DELETE")
@@ -163,7 +197,7 @@ object DriveBackup {
         else null
 
     private fun findFile(token: String): String? {
-        val q = URLEncoder.encode("name = '$FILE_NAME'", "UTF-8")
+        val q = URLEncoder.encode("name = '$FILE_NAME' and trashed = false", "UTF-8")
         val c = open("$API/files?spaces=appDataFolder&q=$q&fields=files(id)", token)
         val json = try {
             c.body() ?: error("list failed: ${c.responseCode}")
@@ -227,12 +261,12 @@ class BackupJob : JobService() {
                     // No token because Google wants a fresh sign-in: nothing a
                     // retry can fix, Settings asks. Otherwise try again later.
                     retry = if (token == null) !Prefs.backupNeedsSignIn(prefs)
-                            else !DriveBackup.sync(applicationContext, token).ok
+                            else !DriveBackup.sync(applicationContext, token, background = true).ok
                 }
             } catch (_: Throwable) {
                 retry = true
             } finally {
-                jobFinished(params, retry)
+                jobFinished(params, retry && params.jobId != DAILY_ID)
             }
         }.start()
         return true
@@ -242,11 +276,30 @@ class BackupJob : JobService() {
 
     companion object {
         private const val JOB_ID = 7002
+        private const val DAILY_ID = 7003
+
+        internal fun dailyJob(context: Context): JobInfo =
+            JobInfo.Builder(DAILY_ID, ComponentName(context, BackupJob::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPeriodic(24 * 60 * 60_000L)
+                .setPersisted(true)
+                .build()
+
+        fun ensureDaily(context: Context) {
+            val js = context.getSystemService(JobScheduler::class.java) ?: return
+            if (!Prefs.driveBackupOn(Prefs.get(context))) {
+                js.cancel(DAILY_ID)
+                js.cancel(JOB_ID)
+            } else if (js.getPendingJob(DAILY_ID) == null) {
+                js.schedule(dailyJob(context))
+            }
+        }
 
         /** Cheap to call often: does nothing unless backup is on and something changed. */
         fun scheduleIfNeeded(context: Context) {
             val prefs = Prefs.get(context)
-            if (!Prefs.driveBackupOn(prefs) || Prefs.backupDirty(prefs).isEmpty()) return
+            if (!Prefs.driveBackupOn(prefs) ||
+                (Prefs.backupDirty(prefs).isEmpty() && !prefs.getBoolean("libraryDirty", false))) return
             val js = context.getSystemService(JobScheduler::class.java) ?: return
             val job = JobInfo.Builder(JOB_ID, ComponentName(context, BackupJob::class.java))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)

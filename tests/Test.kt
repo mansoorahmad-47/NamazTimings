@@ -605,6 +605,32 @@ fun main() {
     val all5 = Tracker.FARD.toSet()
     val phone = mapOf("2026-09-27" to all5, "2026-09-28" to setOf("Fajr"))
     val round = Backup.parse(Backup.serialize(phone))
+    val progress = mapOf("reading" to Backup.Entry(10, 57), "study" to Backup.Entry(12, 8),
+        "star.7" to Backup.Entry(10, 1), "read.56" to Backup.Entry(10, 1))
+    val cloud = mapOf("reading" to Backup.Entry(7, 1), "study" to Backup.Entry(24, 15),
+        "star.7" to Backup.Entry(11, 0), "studied.9" to Backup.Entry(24, 1))
+    val combined = Backup.mergeLibrary(progress, cloud)
+    check("reading and study have independent resume positions",
+        combined["reading"]?.value == 57 && combined["study"]?.value == 15)
+    check("bookmark deletion survives a restore", combined["star.7"]?.value == 0)
+    check("reading and study completion are independent", combined["read.56"]?.value == 1 &&
+        combined["studied.9"]?.value == 1)
+    check("reading record round trip", combined.all { (k,v) -> Backup.entry(k,v.encode()) == v })
+    check("old prayer-only backup preserves reading", Backup.mergeLibrary(progress,emptyMap()) == progress)
+    check("repeated backups are stable", Backup.mergeLibrary(combined,progress) == combined &&
+        Backup.mergeLibrary(cloud,progress) == combined)
+    check("invalid reading records rejected", Backup.entry("reading","10:6237")==null &&
+        Backup.entry("read.0","10:1")==null && Backup.entry("driveBackup","10:1")==null &&
+        Backup.entry("language","1:12")==null && Backup.entry("study","invalid")==null)
+    check("Roman Urdu retrieves the cited smiling narration",
+        Deen.matchingTopics(Deen.query("Maine suna hai ke muskurana bhi sadqa hai")).firstOrNull()?.number=="1956")
+    check("Urdu and English share the same topic",
+        Deen.matchingTopics(Deen.query("مسکراہٹ")).firstOrNull()==Deen.matchingTopics(Deen.query("smile")).firstOrNull())
+    check("standing water search shows both narrations",
+        Deen.matchingTopics(Deen.query("Kharay ho kar pani peena")).take(2).map { it.number }.toSet() == setOf("5277","5615"))
+    check("references support Urdu and Arabic digits", Deen.verseRef("۲:۲۵۵")==Pair(2,255) && Deen.digits("١٢٣")=="123")
+    check("typo distance", Deen.oneEdit("charity","charit") && !Deen.oneEdit("faith","fatwa"))
+    check("verse reference", Deen.verseRef("2:255")==Pair(2,255) && Deen.verseRef("123")==null)
     check("a backup reads back exactly what was written", round == phone, round)
     check("an unmarked day survives the round trip",
         Backup.parse(Backup.serialize(mapOf("2026-09-29" to emptySet())))
@@ -869,6 +895,84 @@ fun main() {
                 "${u.hijri.day} ${Strings.hijriMonth(Lang.EN, u.hijri.month)} " +
                 "${u.hijri.year}  =  $gd/$gm/$gy  (+${u.daysAway} days)")
         }
+    }
+
+    println("\n-- Quran reader passages and translation --")
+    run {
+        val starts=listOf(1,8,150,400,6234)
+        val first=QuranReading.passage(starts,1)
+        val middle=QuranReading.passage(starts,300)
+        val last=QuranReading.passage(starts,6236)
+        check("first passage bounds and next start", first.start==1 && first.end==7 && first.nextStart==8)
+        check("resume inside passage", middle.start==150 && middle.end==399 && middle.indexOf(300)==150)
+        check("last passage cannot advance beyond Quran", last.end==6236 && last.nextStart==null)
+        check("forward scroll marks only traversed verses", QuranReading.passed(middle,3,7).toList()==listOf(153,154,155,156))
+        check("backward scroll marks nothing", QuranReading.passed(middle,7,3).isEmpty())
+        check("footer counts last verse", QuranReading.passed(last,2,3).toList()==listOf(6236))
+        check("Urdu editions can only play their own translation", QuranReading.urduEditions.all {
+            QuranReading.translationVoice(it)==when(it) {
+                3 -> QuranReading.TAQI_SURAH
+                QuranReading.JALANDHRY -> QuranReading.SHAMSHAD
+                else -> QuranReading.DISPLAYED_URDU
+            }
+        })
+        check("English editions can only play their own translation", QuranReading.englishEditions.all {
+            QuranReading.translationVoice(it)==when(it) {
+                QuranReading.SAHEEH -> QuranReading.IBRAHIM
+                QuranReading.ROWWAD -> QuranReading.ROWWAD_VOICE
+                else -> QuranReading.DISPLAYED_ENGLISH
+            }
+        })
+        check("matching text to speech available even for recorded works",
+            QuranReading.translationVoice(QuranReading.SAHEEH,true)==QuranReading.DISPLAYED_ENGLISH &&
+            QuranReading.translationVoice(QuranReading.JALANDHRY,true)==QuranReading.DISPLAYED_URDU)
+        val mishkat=QuranReading.translationVoice(3)
+        val chapterTrack=QuranReading.passageVoice(mishkat,false)
+        val paraTrack=QuranReading.passageVoice(mishkat,true)
+        check("the speaker under an ayah never plays a complete surah or para",
+            listOf(chapterTrack,paraTrack).all { QuranReading.ayahVoice(it)==QuranReading.DISPLAYED_URDU })
+        check("ayah-specific translations keep the selected audio",
+            listOf(QuranReading.SHAMSHAD,QuranReading.IBRAHIM,QuranReading.ROWWAD_VOICE,
+                QuranReading.DISPLAYED_URDU,QuranReading.DISPLAYED_ENGLISH).all { QuranReading.ayahVoice(it)==it })
+        check("Mishkat stays recorded for Surah and Para playback",
+            chapterTrack==QuranReading.TAQI_SURAH && paraTrack==QuranReading.TAQI_PARA &&
+                listOf(chapterTrack,paraTrack).all(QuranReading::isRecording))
+        check("explicit device voice and individual ayah recordings remain unchanged in Para mode",
+            listOf(QuranReading.translationVoice(3,true),QuranReading.SHAMSHAD,QuranReading.IBRAHIM,
+                QuranReading.ROWWAD_VOICE).all { QuranReading.passageVoice(it,true)==it })
+        check("separate recordings for all surahs and paras",
+            ((1..114).map { QuranReading.mishkatUrl(chapterTrack,it) } +
+             (1..30).map { QuranReading.mishkatUrl(paraTrack,it) }).distinct().size==144)
+        check("publisher-specific Mishkat files",
+            QuranReading.mishkatUrl(chapterTrack,1).endsWith("001_dTacVzr.mp3") &&
+            QuranReading.mishkatUrl(chapterTrack,2).endsWith("002.mpeg") &&
+            QuranReading.mishkatUrl(chapterTrack,63).endsWith("tu_mr_s_063.mp3") &&
+            QuranReading.mishkatUrl(paraTrack,30).endsWith("Para%2030.mp3"))
+        check("Mishkat URLs reject invalid passages",
+            runCatching { QuranReading.mishkatUrl(paraTrack,31) }.isFailure &&
+            runCatching { QuranReading.mishkatUrl(chapterTrack,0) }.isFailure)
+        check("no narrator replaces a mismatched text", (0..7).all {
+            !QuranReading.downloadableVoice(QuranReading.translationVoice(it))
+        })
+        check("only current recorded voices can be downloaded",(0..2).all(QuranReading::downloadableVoice) && !QuranReading.downloadableVoice(3) &&
+            !QuranReading.downloadableVoice(QuranReading.DISPLAYED_URDU))
+        check("recorded tracks keep distinct stable file names",
+            QuranReading.audioFileName(2,141,0)=="0-002141.mp3" &&
+            QuranReading.audioFileName(2,141,2)=="2-002141.mp3")
+        check("no synthesized voice MP3 or invalid ayah is requested",
+            runCatching{QuranReading.audioFileName(1,1,4)}.isFailure &&
+            runCatching{QuranReading.audioFileName(0,1,0)}.isFailure)
+        check("fifth Urdu translator has stable distinct ID", QuranReading.edition(0,4,0)==QuranReading.JALANDHRY &&
+            QuranReading.isUrduEdition(QuranReading.JALANDHRY))
+        check("English translation IDs remain unchanged", (0..3).all { QuranReading.edition(5,4,it)==4+it })
+        check("every translator can be restored",
+            QuranReading.urduEditions.indices.all { Backup.entry("ur","1000:$it")?.value==it } &&
+            QuranReading.englishEditions.indices.all { Backup.entry("en","1000:$it")?.value==it } &&
+            Backup.entry("deviceUr","1000:1")!=null && Backup.entry("deviceEn","1000:1")!=null)
+        check("fifth Urdu translator can be backed up", Backup.entry("ur","1000:4")?.value==4)
+        check("English tafseers choose English text and audio", (4..7).all {
+            QuranReading.edition(it,2,1)==5 && QuranReading.translationVoice(5)==QuranReading.DISPLAYED_ENGLISH
+        })
     }
 
     println("\n-- theme choices --")

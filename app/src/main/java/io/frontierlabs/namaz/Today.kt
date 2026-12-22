@@ -34,6 +34,7 @@ fun TodayScreen(
     lang: Lang,
     dataVersion: Int,
     header: @Composable () -> Unit,
+    openLibrary: (String) -> Unit,
 ) {
     val S = LocalStr.current
 
@@ -127,6 +128,8 @@ fun TodayScreen(
                 }
             }
             PrayerList(t, statuses, name, lang, ::toggle)
+            Spacer(Modifier.height(14.dp))
+            TodayLibrary(lang, calendarDate, openLibrary)
             Spacer(Modifier.height(18.dp))
             Panel(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp),
@@ -310,8 +313,8 @@ private fun PrayerList(
             Column(Modifier.padding(horizontal = 7.dp, vertical = 5.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).padding(horizontal = pad),
                     verticalAlignment = Alignment.CenterVertically) {
-                    val labels = if (compact) listOf(s.prayer, "${s.azan} / ${s.qazaAt}")
-                        else listOf(s.prayer, s.azan, s.qazaAt)
+                    val labels = if (compact) listOf(s.prayer, "${s.starts} / ${s.qazaAt}")
+                        else listOf(s.prayer, s.starts, s.qazaAt)
                     labels.forEachIndexed { i, text ->
                         Text(text, Modifier.weight(if (i == 0) 1.48f else if (compact) 2f else 1f), color = MUTED,
                             fontWeight = FontWeight.Bold, fontSize = if (rtl) 12.sp else 10.sp,

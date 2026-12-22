@@ -1,0 +1,230 @@
+package io.frontierlabs.namaz
+
+import android.app.Activity
+import android.app.Instrumentation
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import io.frontierlabs.namaz.core.Lang
+import io.frontierlabs.namaz.core.ThemeMode
+import android.content.Intent
+import android.os.Build
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import android.app.job.JobInfo
+import android.content.Context
+import android.os.Bundle
+import io.frontierlabs.namaz.core.Backup
+import io.frontierlabs.namaz.core.Deen
+import io.frontierlabs.namaz.core.QuranReading
+
+/** Offline smoke checks against the installed APK. No account, permissions or live backup. */
+class LibraryChecks : Instrumentation() {
+    private var readerMode = "surah"
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        readerMode = arguments?.getString("readerMode") ?: "surah"
+        start()
+    }
+
+    override fun onStart() {
+        val result = runCatching {
+            val db = Library.open(targetContext)
+            check(db.chapters.size == 114 && db.paras.size == 30 && db.names.size == 99)
+            check(db.counts.size == 7 && db.counts.values.sum() == 34394)
+            for (i in db.paras.indices) {
+                val range=QuranReading.passage(db.paras,db.paras[i])
+                val verses=db.verses(range.start,range.end,0)
+                check(verses.map { it.id } == (range.start..range.end).toList())
+                check(verses.all { it.juz==i+1 && it.translation.isNotBlank() })
+                check(range.nextStart==db.paras.getOrNull(i+1))
+            }
+            check(db.verses(1,db.paras[1]-1,0).map { it.surah }.distinct().size>1)
+            for (edition in listOf(0, 1, 2, 4, 5, 6, QuranReading.JALANDHRY)) {
+                var count = 0
+                for (chapter in db.chapters) {
+                    val verses = db.verses(chapter, edition)
+                    check(verses.size == chapter.count)
+                    for (v in verses) {
+                        count++
+                        check(v.id == count && v.ar.isNotBlank() && v.translation.isNotBlank())
+                        check(db.findVerse(v.surah, v.ayah) == count)
+                    }
+                    check(db.hit(chapter.start, edition)?.text == verses.first().translation)
+                }
+                check(count == 6236)
+            }
+            check(Deen.topics.all { db.hadith(it.book, it.number) != null })
+            check((1..42).all { db.hadith("nawawi", it.toString()) != null })
+            check(db.search("2:255", true, 4).single().id == db.findVerse(2,255))
+            val official=db.verses(db.chapters.first(),QuranReading.JALANDHRY)
+            check(official.size==7 && official.all { it.translation.any { c -> c in '\u0600'..'\u06ff' } })
+            check(db.search("2:255",true,QuranReading.JALANDHRY).single().text==
+                db.verses(db.findVerse(2,255)!!,db.findVerse(2,255)!!,QuranReading.JALANDHRY).single().translation)
+            check(db.search("Muskurana sadqa hai", true, 0).any { it.ref.endsWith("1956") })
+            check(db.search("charity", false, 4).any { it.id in 1..6236 })
+
+            val name = "instrumentation-reading-check"
+            val prefs = targetContext.getSharedPreferences(name, Context.MODE_PRIVATE)
+            try {
+                prefs.edit().clear().commit()
+                val days = mapOf("2026-12-22" to setOf("Fajr"))
+                check(ProgressFile.decode(Backup.serialize(days)) == ProgressFile(days))
+                for ((key,value) in mapOf("reading" to 5, "study" to 101, "read.4" to 1,
+                    "studied.100" to 1, "star.21000" to 1, "language" to 1, "tafsir" to 3)) {
+                    ReadingStore.put(prefs,key,value)
+                }
+                ReadingStore.markPassed(prefs,true,101..105)
+                check((101..105).all { ReadingStore.value(prefs,"studied."+it)==1 })
+                check(ReadingStore.value(prefs,"studied.106")==0)
+                ReadingStore.put(prefs,"studyMode",1)
+                val file = ProgressFile(days, ReadingStore.entries(prefs))
+                val encoded = file.encode()
+                check(Backup.parse(encoded) == days)
+                check(ProgressFile.decode(encoded) == file)
+                check(runCatching { ProgressFile.decode(encoded.replace("study", "invalid")) }.isFailure)
+                prefs.edit().clear().commit()
+                ReadingStore.restore(prefs,ProgressFile.decode(encoded).library)
+                check(ReadingStore.entries(prefs) == file.library && !prefs.getBoolean("libraryDirty",true))
+                ReadingStore.put(prefs,"star.21000",0)
+                ReadingStore.restore(prefs,file.library)
+                check(ReadingStore.value(prefs,"star.21000") == 0 && prefs.getBoolean("libraryDirty",false))
+            } finally {
+                targetContext.deleteSharedPreferences(name)
+            }
+            val job = BackupJob.dailyJob(targetContext)
+            check(job.isPersisted && job.isPeriodic && job.intervalMillis == 86_400_000L)
+            check(job.networkType == JobInfo.NETWORK_TYPE_ANY)
+            if (targetContext.packageName.endsWith(".readerqa")) {
+                if(readerMode=="audio") audioSmoke(db) else readerSmoke()
+            }
+        }
+        finish(if (result.isSuccess) Activity.RESULT_OK else Activity.RESULT_CANCELED,
+            Bundle().apply { putString("stream", result.exceptionOrNull()?.stackTraceToString()
+                ?: "Library, search, progress restore and daily job checks passed.") })
+    }
+    /** Real single-verse downloads in the isolated QA app only. */
+    private fun audioSmoke(db:Library) {
+        val refs=db.audioRefs(1,1)
+        check(refs==listOf(AudioRef(1,1)))
+        for(voice in listOf(0,QuranReading.SHAMSHAD,QuranReading.IBRAHIM)) {
+            val batch=AudioBatch(1,1,voice,"QA audio")
+            LibraryMedia.removeAudio(targetContext,refs,voice)
+            check(!LibraryMedia.isAudioSaved(targetContext,refs.single(),voice))
+            runOnMainSync { AudioDownloads.start(targetContext,db,batch) }
+            val deadline=SystemClock.elapsedRealtime()+45_000L
+            while(AudioDownloads.progress.value?.active==true && SystemClock.elapsedRealtime()<deadline)
+                SystemClock.sleep(100)
+            val result=AudioDownloads.progress.value
+            check(result?.batch==batch && result.phase==AudioPhase.COMPLETE && result.done==1) {
+                "Audio download did not complete: "+result
+            }
+            check(LibraryMedia.isAudioSaved(targetContext,refs.single(),voice))
+            val first=LibraryMedia.audio(targetContext,refs.single(),voice)
+            val modified=first.lastModified()
+            check(LibraryMedia.audio(targetContext,refs.single(),voice)==first && first.lastModified()==modified)
+            // Resuming the same batch skips the already saved recording.
+            runOnMainSync { AudioDownloads.start(targetContext,db,batch) }
+            val resumeDeadline=SystemClock.elapsedRealtime()+5_000L
+            while(AudioDownloads.progress.value?.active==true && SystemClock.elapsedRealtime()<resumeDeadline)
+                SystemClock.sleep(100)
+            check(AudioDownloads.progress.value?.phase==AudioPhase.COMPLETE && first.lastModified()==modified)
+            LibraryMedia.removeAudio(targetContext,refs,voice)
+            check(!LibraryMedia.isAudioSaved(targetContext,refs.single(),voice))
+        }
+    }
+
+    /** The optional UI smoke check runs exclusively in the separately installed QA package. */
+    private fun readerSmoke() {
+        val qa = targetContext.packageName
+        val prefs = Prefs.get(targetContext)
+        prefs.edit().putBoolean("setupDone",true).putString("lang","EN")
+            .putBoolean("notifyPrayer",false).putBoolean("notifyQaza",false).apply()
+        ReadingStore.put(prefs,"tafsir",0)
+        ReadingStore.put(prefs,"ur",0)
+        val activity = startActivitySync(Intent(targetContext,MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val ui = uiAutomation
+        ui.serviceInfo = ui.serviceInfo.apply { flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        fun allNodes(): List<AccessibilityNodeInfo> {
+            val roots = if(Build.VERSION.SDK_INT >= 30) {
+                val displays=ui.windowsOnAllDisplays
+                buildList {
+                    for(i in 0 until displays.size())
+                        displays.valueAt(i).forEach { w -> w.root?.let { add(it) } }
+                }
+            } else listOfNotNull(ui.rootInActiveWindow)
+            fun visit(node: AccessibilityNodeInfo, out: MutableList<AccessibilityNodeInfo>) {
+                if(node.packageName?.toString()==qa) out.add(node)
+                for(i in 0 until node.childCount) node.getChild(i)?.let { visit(it,out) }
+            }
+            return buildList { roots.forEach { visit(it,this) } }
+        }
+        fun find(label: String): AccessibilityNodeInfo? {
+            val nodes=allNodes()
+            return nodes.firstOrNull { it.text?.toString()?.trim()==label || it.contentDescription?.toString()==label }
+                ?: nodes.firstOrNull { it.text?.toString()?.contains(label)==true }
+        }
+        fun waitFor(label: String): AccessibilityNodeInfo {
+            repeat(45) { find(label)?.let { return it }; SystemClock.sleep(350) }
+            error("Reader smoke: missing "+label+"; visible QA nodes: "+allNodes().mapNotNull { it.text }.take(18))
+        }
+        fun click(label: String) {
+            var node: AccessibilityNodeInfo?=waitFor(label)
+            while(node!=null && !node.isClickable) node=node.parent
+            val target=checkNotNull(node) { "Cannot click "+label }
+            val rect=android.graphics.Rect()
+            target.getBoundsInScreen(rect)
+            val display=if(Build.VERSION.SDK_INT>=30) target.window?.displayId ?: 0 else 0
+            // The emulator uses multiple displays; inject into the actual isolated QA window.
+            ui.executeShellCommand("input -d "+display+" tap "+rect.centerX()+" "+rect.centerY()).use { fd ->
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
+            }
+            SystemClock.sleep(800)
+        }
+        fun scrollTo(label: String) {
+            repeat(50) {
+                if(find(label)!=null) return
+                val scroll=allNodes().firstOrNull { it.isScrollable &&
+                    it.actionList.any { a -> a.id==AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }
+                check(scroll?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)==true) { "Cannot scroll to "+label }
+                SystemClock.sleep(300)
+            }
+            error("Could not scroll to "+label)
+        }
+        val db=Library.open(targetContext)
+        val routeState=mutableStateOf(if(readerMode=="para") "studypara:"+(db.paras[1]-1) else "study:7")
+        runOnMainSync {
+            activity.setContent {
+                val route=routeState.value
+                key(route) {
+                    NamazTheme(ThemeMode.SYSTEM,activity.window) {
+                        Language(Lang.EN) { LibraryScreen(prefs,Lang.EN,true,route,{}, {}) }
+                    }
+                }
+            }
+        }
+        fun reader(route: String) {
+            runOnMainSync { routeState.value=route }
+        }
+        try {
+            waitFor("Listen to Urdu translation")
+            if(readerMode=="para") {
+                waitFor("Para 1")
+                waitFor("Next para")
+                click("Next para")
+                waitFor("Para 2")
+                waitFor(db.ref(db.paras[1]))
+            } else {
+                waitFor("1. Al-Faatiha")
+                waitFor("Next surah")
+                click("Next surah")
+                waitFor("2. Al-Baqara")
+                waitFor("2:1")
+            }
+        } finally {
+            runOnMainSync { activity.finish() }
+        }
+    }
+
+}

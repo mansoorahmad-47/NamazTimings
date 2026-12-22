@@ -14,8 +14,9 @@ android {
         applicationId = "io.frontierlabs.namaz"
         minSdk = 26          // java.time needs 26; also covers ~all live phones
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.2"
+        testInstrumentationRunner = "io.frontierlabs.namaz.LibraryChecks"
+        versionCode = 13
+        versionName = "2.3"
     }
 
     signingConfigs {
@@ -44,14 +45,21 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+    // AAPT expands .gz assets and strips the extension. Keep this gzip stream intact.
+    androidResources { noCompress += listOf("pack", "onnx") }
+    packaging {
+        // Compress the speech runtime for all ABIs in the universal APK.
+        jniLibs { useLegacyPackaging = true }
+        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    }
 }
 
 dependencies {
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    // Optional Google Drive backup of streaks (DriveBackup.kt). Only the
+    // Optional Google Drive progress backup (DriveBackup.kt). Only the
     // sign-in/authorization API; Drive itself is called over plain HTTPS.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("androidx.activity:activity-compose:1.9.3")

@@ -4,8 +4,8 @@ package io.frontierlabs.namaz.core
  * The streak backup: what goes into the file in the user's Google Drive, and
  * how it is merged back. Pure Kotlin, so the merge rules can be tested.
  *
- * Only the marked prayers travel. City, language and settings are one tap to
- * set again; a year of streaks is not.
+ * The original days object is preserved. The Drive adapter adds a separate
+ * optional library object, so a prayer-only file can still be restored.
  *
  * The file is small, flat JSON, one entry per day:
  *
@@ -16,6 +16,43 @@ package io.frontierlabs.namaz.core
  * reaches the backup.
  */
 object Backup {
+
+    // Each cursor, ayah and bookmark has its own clock. An explicit removal
+    // (value zero) is kept so restoring another phone cannot revive it.
+    data class Entry(val time: Long, val value: Int) {
+        fun encode() = "$time:$value"
+    }
+
+    fun entry(key: String, encoded: String): Entry? {
+        val time = encoded.substringBefore(':').toLongOrNull() ?: return null
+        val value = encoded.substringAfter(':', "").toIntOrNull() ?: return null
+        if (time <= 0 || time >= 32503680000000L) return null
+        val range = when (key) {
+            "reading", "study" -> 1..6236
+            "language", "smart", "nastaliq", "readingMode", "studyMode" -> 0..1
+            "en" -> QuranReading.englishEditions.indices
+            "ur" -> QuranReading.urduEditions.indices
+            "deviceUr", "deviceEn" -> 0..1
+            "urduVoice" -> 0..2
+            "tafsir" -> 0..7
+            "size" -> 0..4
+            else -> {
+                val id = key.substringAfter(".", "").toIntOrNull() ?: return null
+                when (key.substringBefore(".")) {
+                    "read", "studied" -> if (id !in 1..6236) return null
+                    "star" -> if (id !in 1..99999) return null
+                    else -> return null
+                }
+                0..1
+            }
+        }
+        return if (value in range) Entry(time, value) else null
+    }
+
+    fun mergeLibrary(local: Map<String, Entry>, remote: Map<String, Entry>): Map<String, Entry> =
+        (local.keys + remote.keys).associateWith { key ->
+            listOfNotNull(local[key], remote[key]).maxWith(compareBy<Entry> { it.time }.thenBy { it.value })
+        }
 
     /** Days are "yyyy-mm-dd"; values are the prayers marked that day. */
     fun serialize(days: Map<String, Set<String>>): String = buildString {

@@ -65,14 +65,14 @@ out, and it is the one that matters: once that time passes, the prayer becomes
 | Maghrib | Sunset | Isha |
 | Isha | Twilight ends | One minute before the next Fajr |
 
-Azan is called at the start time, so the "starts at" column is your azan
-column. **Sehri and Iftar** are shown separately, with a small caution margin —
+**Starts** shows when the prayer window opens. Local mosques may call the azan later.
+**Sehri and Iftar** are shown separately, with a small caution margin —
 three minutes before Subh Sadiq for Sehri, two minutes after sunset for Iftar.
 
 **The home screen leads with the current prayer and its countdown.** A progress
 bar shows how much of the window has elapsed. The countdown turns red during
 the last half hour if the prayer is still unmarked. The strip below shows the
-next time, and the timetable lists the azan and qaza times for all five prayers.
+next time, and the timetable lists the start and qaza times for all five prayers.
 
 The default theme follows your phone. In Settings > Appearance, choose Light mode or Dark mode instead. First Light features a
 sunlit Faisal Mosque in cream and jade. Blue Hour pairs a twilight mosque
@@ -82,6 +82,69 @@ with deep teal and gold. Both use the same arch-and-sun app icon.
 minutes before a window closes — but only if you have not marked that prayer
 yet. Mark Asr at four o'clock and the 5:55 warning never arrives. Both can be
 switched off in Settings.
+
+**Quran.** The first card opens the Arabic reader. The second opens Translation
+& Tafseer. Each keeps its own reading position and records the ayahs traversed
+as you scroll. Switch between Surahs and Paras, choose Read or Study, then
+open a passage. A Para includes its whole verse range, even when it crosses a
+Surah boundary. Search by name, number or reference such as 2:255. Resume
+remembers the passage mode. Previews leave both reading positions unchanged.
+
+**Reading settings.** Open the Quran gear or Settings → Reading settings.
+Choose a language, translator, translation audio and Tafseer. Switching the
+Tafseer language recalls the translator selected for that language.
+
+The app offers seven Urdu and six English translations. Four in each language
+are bundled. The Taqi Usmani editions, Maududi, Muhammad Karam Shah and
+Saheeh International download on request. The source list includes
+[Tanzil translations](https://tanzil.net/trans/), [Quran API](https://github.com/fawazahmed0/quran-api)
+and [QuranEnc’s Rowwad edition](https://quranenc.com/en/browse/english_rwwad/).
+
+| Translation | Recorded audio |
+| --- | --- |
+| Fateh Muhammad Jalandhry | Shamshad Ali Khan |
+| Saheeh International | Ibrahim Walk |
+| Rowwad Translation Center | QuranEnc |
+| Mufti Taqi Usmani, Urdu | Hafiz Afzal Mishkat, by surah or para |
+
+The [Jamiat](https://www.jamiat.org.in/masters/Aasan_Tarjuma_Quran/) and
+[Noor-e-Sunnat](https://www.nooresunnat.com/Taqi%20Usmani%20Quran%20Audio%20Translation.php)
+recordings combine Arabic recitation with Mishkat’s Urdu narration. Open
+**Downloads → Audio** to play the full recording. Surahs and paras have
+separate offline files.
+
+The speaker under each ayah plays only that ayah’s translation and stops.
+For Urdu editions without separate recorded ayahs, including Taqi Usmani,
+the app reads the translation with its built-in synthetic Urdu voice.
+Pronunciation may vary. English synthesis uses an installed offline Android
+voice. The Arabic play button remains separate.
+
+The [MMS Urdu voice](https://huggingface.co/codebucketsolutions/bolo-mms-tts-urdu)
+is licensed for non-commercial use under CC BY-NC 4.0. Attribution and
+modifications are in [the voice license](app/src/main/assets/licenses/urdu-voice.txt).
+To reproduce the voice asset, install NumPy, ONNX and requests, then run
+`python tools/build_urdu_voice.py`.
+
+**Offline downloads.** Choose Downloads in a Surah or Para, or Reading
+settings → Offline downloads for the whole Quran. Text & Tafseer saves the
+selected translation and commentary. Seven commentaries are available by
+surah. Sirat ul Jinan opens the publisher’s page. Audio offers Mishary Alafasy
+and matching recorded translations. Keep the app running during a download.
+You can pause, resume missing files or remove saved audio. Downloaded files
+stay on the phone. A full audio download can take several GB.
+
+**More → Deen Search.** Type words, a reference or a question. The offline
+index searches Quran and Hadith texts and uses topic terms for Sunnahs, duas
+and common Roman Urdu spellings. The related results switch enables an
+on-device semantic ranking model. Matches may be approximate. Read the full
+source and consult a qualified scholar for rulings. The microphone opens the
+phone’s speech recognizer. Hadith pages support installed read-aloud voices.
+
+**More → Ahadith** includes 34,394 records in seven offline collections.
+Riyad as-Salihin downloads separately. Numbering and grades follow each
+edition, and some records lack a translation or Arabic text. More also
+contains daily Sunnahs, duas and azkar, a Tasbeeh counter, the 99 names,
+bookmarks and source credits. Today links to a daily Hadith and Sunnah.
 
 **Tracking and streaks.** Tap a prayer to mark it prayed; tap again to undo.
 Unmarked prayers turn red once their time has passed. Your streak counts
@@ -116,7 +179,7 @@ To add it: long-press an empty part of your home screen, tap **Widgets**, find
 same, but they all work this way.
 
 **The Islamic calendar.** Today's Hijri date sits in the header, always
-visible, and a Hijri tab lays the Islamic month out against the Gregorian one —
+visible, and **More → Islamic calendar** lays the Islamic month out against the Gregorian one —
 each square showing the Hijri day large and the Gregorian day small, so the two
 calendars can be read together. Below it, the occasions coming up with how many
 days away each one is: Ramadan, both Eids, Ashura, Shab-e-Barat, Shab-e-Qadr,
@@ -182,7 +245,7 @@ horizon for both, the standard across Pakistan. Muslim World League, ISNA,
 Egyptian and Umm al-Qura are also available if your mosque follows one of
 those.
 
-The app has 292 automated checks that run on every build,
+The app has 322 automated checks that run on every build,
 including the ones that actually catch mistakes: day length on the equinox must
 be 12h 07m at every latitude, sunrise and sunset must be symmetric about solar
 noon, prayer order must hold for all 66 cities across all 12 months, Isha must
@@ -220,22 +283,20 @@ The prayer timetable works without camera or location access.
 | Location *(coarse)* | Optional nearest-city lookup and, with separate permission, Google's Qibla Finder. |
 | Camera | Optional live view on Google's Qibla Finder website. |
 | Alarms & reminders | So a prayer alert arrives at the prayer time rather than twenty minutes later. |
-| Internet | Updates, optional Google Drive backup and the optional online Qibla Finder. Prayer times never need it. |
+| Internet | Updates, optional library downloads, Drive backup and the online Qibla Finder. Prayer times never need it. |
 | Install apps | So the app can install its own updates. Android asks you once; it can only ever install this app. |
 
-**There is no account, no analytics company, no advertising, and no server
-holding your data.** Your city, your language, your streaks and every prayer
-you have marked are stored on your phone. None of it is sent anywhere unless
-you choose to back it up, and there is no way for anyone — including whoever
-built this — to read it.
+The app has no advertising, analytics or developer-operated account service.
+Read the [privacy policy](PRIVACY.md) for details on optional network requests.
 
-**Optional streak backup.** If you sign in with Google (Settings → Streak
-backup), your marked prayers are copied to a hidden app folder in *your own*
-Google Drive, so they survive an uninstall or a new phone. Only this app can
-open that folder; the developer cannot see it, and nothing passes through any
-server but Google's. It is off unless you turn it on, and "Turn off and delete
-the backup" removes it again. The app also shows whether Android's own Google
-backup is on for your phone, where the phone allows it to check.
+**Optional progress backup.** Under **More → Back up prayers and reading**,
+sign in with Google to restore or save prayer history, both Quran positions
+and completion marks, bookmarks and reading preferences in your private
+Drive app folder. Android schedules a daily sync with network access and an
+extra sync after changes when the app goes into the background. Android may
+delay the job. Use **Back up now** for an immediate sync. Sign in again with
+the same account after reinstalling. Older prayer-only backups can be restored.
+Avoid syncing from older versions that only save prayer history.
 
 The app does not send usage counts or install identifiers. Its public GitHub
 update feed supplies the latest version and optional announcements.
@@ -288,7 +349,7 @@ you expected and what you saw.
 
 **Developed by Mansoor Ahmad**
 
-Free to use and share, under the [MIT licence](LICENSE).
+App source code is free to use and share under the [MIT licence](LICENSE). Bundled third-party text, fonts and models retain their respective [licenses](app/src/main/assets/licenses/), including non-commercial restrictions for the Tanzil translations and Urdu MMS voice.
 Times are calculated, not fetched.
 
 </div>
@@ -300,15 +361,31 @@ Times are calculated, not fetched.
 
 <br>
 
-Kotlin and Jetpack Compose, `minSdk 26`, `targetSdk 36`. No Play Services, no
-analytics SDK, no third-party dependency beyond AndroidX and Compose.
+Kotlin and Jetpack Compose, `minSdk 26`, `targetSdk 36`.
+Optional Drive authorization uses Google Play Services.
 
-All the logic lives in `core/` as pure Kotlin with zero Android imports, so it
+The prayer calculations, search helpers and merge rules live in `core/`, which
 can be compiled and tested on a plain JVM with no Android SDK present:
 
 ```bash
 kotlinc app/src/main/java/io/frontierlabs/namaz/core/*.kt tests/Test.kt \
   -include-runtime -d /tmp/t.jar && java -jar /tmp/t.jar
+```
+
+The checked-in `app/src/main/assets/deen.pack` expands once on first use
+to about 157 MB in app-private storage. Sources include [Tanzil Uthmani](https://tanzil.net/),
+[Quran JSON](https://github.com/risan/quran-json) and [Hadith API](https://github.com/fawazahmed0/hadith-api).
+Edition details, licenses and download hashes are under
+[assets/licenses](app/src/main/assets/licenses). To rebuild the database,
+run `python tools/build_library.py` with requests, NumPy and scikit-learn.
+Review changes to source editions and IDs before replacing the pack. Update
+the extracted database version in Library.kt if the pack changes.
+
+To run offline checks against an installed debug build, use a test device.
+
+```bash
+./gradlew :app:installDebug :app:installDebugAndroidTest
+adb shell am instrument -w io.frontierlabs.namaz.test/io.frontierlabs.namaz.LibraryChecks
 ```
 
 Open the folder in Android Studio and **Build → Build APK(s)**, or push and let
@@ -337,8 +414,8 @@ app/src/main/java/io/frontierlabs/namaz/
   BootReceiver.kt       re-arm after reboot, clock change or reinstall
   UpdateReceiver.kt     the daily new-version check
   SelfUpdate.kt         download and install updates in-app
-  DriveBackup.kt        optional streak backup to the user's Google Drive
-tests/Test.kt           292 tests, runnable on a plain JVM
+  DriveBackup.kt        optional progress backup to the user's Google Drive
+tests/Test.kt           322 tests, runnable on a plain JVM
 ```
 
 **Releasing a new version.** Bump `versionCode` and `versionName` in

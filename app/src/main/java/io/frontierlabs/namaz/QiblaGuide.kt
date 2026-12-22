@@ -176,7 +176,7 @@ private fun rememberRelativeYaw(): Double? {
 
 // Offer speech only with an installed voice in the selected language.
 @Composable
-private fun GuideVoice(lang: Lang, step: String, message: String) {
+internal fun GuideVoice(lang: Lang, step: String, message: String) {
     val context = LocalContext.current.applicationContext
     var speaker by remember(lang) { mutableStateOf<TextToSpeech?>(null) }
     DisposableEffect(lang) {
