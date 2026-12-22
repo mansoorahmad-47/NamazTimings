@@ -74,6 +74,8 @@ import kotlinx.coroutines.launch
 import io.frontierlabs.namaz.core.*
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** Current language's strings, available to every composable. */
 val LocalStr = staticCompositionLocalOf { Strings.EN }
@@ -428,6 +430,7 @@ fun MonthScreen(
             HorizontalDivider(color = FAINT)
             LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 10.dp), state = table) {
                 items(rows) { (day, t) ->
+                    val weekday = LocalDate.of(year, month, day).dayOfWeek
                     val isToday = isCurrentMonth && day == todayDay
                     val isOpen = expanded == day
                     Column(
@@ -437,19 +440,29 @@ fun MonthScreen(
                     ) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            val values = listOf("$day") + t.list().map { it.second.format12().substringBefore(' ') }
-                            values.forEachIndexed { i, value ->
-                                Text(value, Modifier.weight(monthColumn(i)), textAlign = TextAlign.Center,
-                                    fontSize = if (compact) 11.sp else 13.sp, fontFamily = Sans,
-                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isToday) GREEN else if (i == 0) MUTED else INK)
+                            val size = if (compact) 11.sp else 13.sp
+                            val weight = if (isToday) FontWeight.Bold else FontWeight.Medium
+                            Column(Modifier.weight(monthColumn(0)),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("$day", fontSize = size, fontFamily = Sans, fontWeight = weight,
+                                    color = if (isToday) GREEN else INK)
+                                Text(Strings.weekdayShort(lang, weekday.value % 7),
+                                    fontSize = if (compact) 10.sp else 11.sp,
+                                    fontFamily = if (lang.rtl) Urdu else Sans,
+                                    color = if (isToday) GREEN else MUTED)
+                            }
+                            t.list().forEachIndexed { i, (_, start, _) ->
+                                Text(start.format12().substringBefore(' '), Modifier.weight(monthColumn(i + 1)),
+                                    textAlign = TextAlign.Center, fontSize = size, fontFamily = Sans,
+                                    fontWeight = weight, color = if (isToday) GREEN else INK)
                             }
                             Glyph(if (isOpen) R.drawable.ic_down else R.drawable.ic_right, 14, MUTED)
                         }
                         if (isOpen) {
                             Column(Modifier.padding(16.dp, 2.dp, 16.dp, 16.dp)) {
+                                val dayName = weekday.getDisplayName(TextStyle.FULL, Locale.forLanguageTag(lang.code))
                                 Text(
-                                    "${Strings.monthName(lang, month)} $day, $year · " +
+                                    "$dayName, ${Strings.monthName(lang, month)} $day, $year · " +
                                         Strings.cityName(lang, city.name),
                                     fontSize = 12.sp, color = GOLD,
                                     fontWeight = FontWeight.SemiBold,
@@ -502,7 +515,7 @@ fun MonthScreen(
 }
 
 private fun monthColumn(i: Int) = when (i) {
-    0 -> .7f
+    0 -> .9f
     4 -> 1.3f
     else -> 1f
 }
@@ -2003,16 +2016,25 @@ private fun BrandIcon(size: Dp) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FullPage(
     title: String, onDismiss: () -> Unit,
     action: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
         Surface(Modifier.fillMaxSize(), color = PAPER, contentColor = INK) {
-            Box(Modifier.safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+            // Measure the scroll viewport inside the system bars, even while
+            // the navigation bar is temporarily hidden. safeDrawing includes the IME.
+            val safeArea = WindowInsets.safeDrawing.union(WindowInsets.navigationBarsIgnoringVisibility)
+            Box(Modifier.fillMaxSize().windowInsetsPadding(safeArea), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 620.dp).fillMaxSize().padding(horizontal = 18.dp)) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
