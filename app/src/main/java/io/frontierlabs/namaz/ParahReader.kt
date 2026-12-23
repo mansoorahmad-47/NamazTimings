@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.*
@@ -351,13 +352,19 @@ private fun Shelf.ParahPage(page:List<PageAyah>, lit:Int, reciting:Boolean, onPi
                 if(s.opens) SurahBanner(s.surah)
                 s.ayahs.first().bismillah?.let { BasicText(it,Modifier.fillMaxWidth(),style=style(sp,leading,TextAlign.Center)) }
                 val own=lit.takeIf { id -> s.ayahs.any { it.id==id } } ?: 0
-                val text=remember(s,own,number,glow) { printed(s.ayahs,own,number,glow) }
+                val text=remember(s,number) { printed(s.ayahs,0,number,glow) }
                 var placed by remember { mutableStateOf<TextLayoutResult?>(null) }
                 var top by remember { mutableFloatStateOf(0f) }
                 val pick by rememberUpdatedState(onPick)
-                BasicText(text,Modifier.fillMaxWidth().onPlaced { top=it.positionInParent().y }.pointerInput(Unit) {
-                    detectTapGestures { tap -> placed?.ayahAt(tap)?.let { pick(it) } }
-                },style=style(sp,leading),onTextLayout={placed=it})
+                Box(Modifier.fillMaxWidth().onPlaced { top=it.positionInParent().y }) {
+                    // The highlight sits under the writing. Behind its own letters only, it would be painted over
+                    // the vowel signs that hang from the line above.
+                    if(own!=0) BasicText(remember(s,own,glow) { printed(s.ayahs,own,Color.Transparent,glow) },
+                        Modifier.fillMaxWidth().clearAndSetSemantics {},style=style(sp,leading).copy(color=Color.Transparent))
+                    BasicText(text,Modifier.fillMaxWidth().pointerInput(Unit) {
+                        detectTapGestures { tap -> placed?.ayahAt(tap)?.let { pick(it) } }
+                    },style=style(sp,leading),onTextLayout={placed=it})
+                }
                 // Follow the reciter down a page that is taller than the screen.
                 LaunchedEffect(own,reciting,sp) {
                     val layout=placed ?: return@LaunchedEffect
