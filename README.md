@@ -100,8 +100,11 @@ fifteen pages of running ayahs, turned from right to left like a printed Quran.
 Pages break only between ayahs and are filled evenly, so they don’t match the
 page numbers of a printed edition. The text shrinks until the whole page fits
 the screen. Tap Aa for the size chosen in Reading settings and scroll instead.
-Recite plays from the chosen ayah to the end of the Para, adds the Bismillah
-between Surahs, highlights the current ayah and turns the pages. The screen
+Recite plays from the chosen ayah to the end of the Para, highlights the current
+ayah and turns the pages. It streams the reciter’s full-Surah recordings, so
+there is no break between ayahs. What you hear is saved on the phone. To listen
+offline, open Downloads and save the unbroken recitation first. Without internet
+or a saved copy, it plays the ayahs you have downloaded one by one. The screen
 stays on while it plays; leaving the app or locking the phone stops it. Turning
 a page counts its ayahs as read after ten seconds on it.
 
@@ -417,6 +420,13 @@ waqf signs just above the end of their word, as in the printed Madinah mushaf.
 Do not replace it with the upstream file: run `node tools/build_quran_font.js`
 on that file instead.
 
+The bundled `recitations.bin` holds the moment each ayah begins in the full
+recordings of all 18 reciters. The timings come from
+[MP3Quran](https://www.mp3quran.net/) and, for Abdul Basit’s Murattal,
+[Quran.com](https://quran.com/). To rebuild it, run `node tools/build_recitations.js`.
+If a server replaces a recording, the app notices the new size and plays single
+ayahs until the file is rebuilt.
+
 To run offline checks against an installed debug build, use a test device.
 
 ```bash
@@ -439,10 +449,12 @@ app/src/main/java/io/frontierlabs/namaz/
   core/Strings.kt       English and Urdu text, city, month and weekday names
   core/Alerts.kt        which notification fires when, and when to stay quiet
   core/ParahPages.kt    divides a Para into fifteen even pages
+  core/FullRecitation.kt when each ayah begins in the full-Surah recordings
   core/Hijri.kt         Islamic calendar conversion, month shape and occasions
   core/UpdateCheck.kt   update JSON parsing and the prompt decision
   MainActivity.kt       Compose UI: today, monthly chart, calendar, settings
   Prefs.kt              the stored keys, shared by the UI and the receivers
+  Recordings.kt         streams and saves the full-Surah recordings
   LocationFinder.kt     coarse location to nearest city, with a timeout
   NamazWidget.kt        the home-screen widget, and how it stays current
   Notifications.kt      channels and the notifications themselves
@@ -452,7 +464,7 @@ app/src/main/java/io/frontierlabs/namaz/
   UpdateReceiver.kt     the daily new-version check
   SelfUpdate.kt         download and install updates in-app
   DriveBackup.kt        optional progress backup to the user's Google Drive
-tests/Test.kt           354 tests, runnable on a plain JVM
+tests/Test.kt           362 tests, runnable on a plain JVM
 ```
 
 **Releasing a new version.** Bump `versionCode` and `versionName` in

@@ -34,9 +34,13 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.frontierlabs.namaz.core.FullRecitation
 import io.frontierlabs.namaz.core.ParahPages
 import io.frontierlabs.namaz.core.QuranReading
+import io.frontierlabs.namaz.core.Take
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** Turning a page counts it as read only after this long, so leafing through a Para marks nothing. */
 private const val READ_MS=10_000L
@@ -106,12 +110,20 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
         mutableIntStateOf(if(initial==passage.end || pages[pageOf(initial)].first().id==initial) 0 else initial)
     }
     var unmarked by rememberSaveable { mutableStateOf(intArrayOf()) }
+    // Normally the full recordings play, without a break between ayahs. Single ayahs stand in when they can't.
+    val full by produceState<FullRecitation?>(null,qari.id) {
+        value=withContext(Dispatchers.IO) { runCatching { Recordings.of(context,qari.id) }.getOrNull() }
+    }
+    var takes by remember { mutableStateOf<List<Take>>(emptyList()) }
+    var heard by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(false) }
     var queue by remember { mutableStateOf<List<Clip>>(emptyList()) }
     var at by remember { mutableIntStateOf(0) }
     var problem by remember { mutableStateOf(false) }
     var offlineAudio by remember { mutableStateOf(false) }
     var openedAt by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    val playing=queue.getOrNull(at)?.ayah
+    fun reciting()=if(takes.isNotEmpty()) heard else queue.getOrNull(at)?.ayah
+    val playing=reciting()
     val refs=remember(queue) { queue.map { it.ref } }
 
     fun record(ids:List<Int>) {
@@ -120,24 +132,43 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
     }
     fun turned(from:Int) {
         // While reciting, each finished ayah is recorded instead.
-        if(queue.isEmpty() && SystemClock.elapsedRealtime()-openedAt>=READ_MS)
+        if(reciting()==null && SystemClock.elapsedRealtime()-openedAt>=READ_MS)
             record(pages[from].map { it.id }.filter { it !in unmarked })
     }
-    fun stop() {
-        val current=queue.getOrNull(at)?.ayah
-        if(current!=null && pageOf(current)==pager.currentPage) picked=current
+    fun silence() {
+        takes=emptyList()
         queue=emptyList()
+        loading=false
     }
-    fun recite(from:Int) {
+    fun stop() {
+        val current=reciting()
+        if(current!=null && pageOf(current)==pager.currentPage) picked=current
+        silence()
+    }
+    fun reciteAyahs(from:Int) {
         queue=pages.flatten().filter { it.id>=from }.flatMap {
             val own=Clip(AudioRef(it.surah,it.ayah),it.id,true)
             // Recordings leave out the Bismillah that opens a surah, so play Al-Faatiha's first ayah there.
             if(it.bismillah!=null) listOf(Clip(AudioRef(1,1),it.id,false),own) else listOf(own)
         }
         at=0
+    }
+    fun recite(from:Int) {
+        val parts=full?.takes(from,passage.end)
+        if(parts!=null && Recordings.playable(context,parts)) {
+            heard=from
+            takes=parts
+        } else reciteAyahs(from)
         picked=0
         problem=false
         set("reading",from)
+    }
+    /** Turn the page with the reciter, unless the reader has moved to another page. */
+    fun follow(from:Int, to:Int) {
+        set("reading",to)
+        val target=pageOf(to)
+        if(target!=pager.currentPage && pageOf(from)==pager.currentPage)
+            scope.launch { pager.animateScrollToPage(target) }
     }
 
     LaunchedEffect(pager) {
@@ -149,13 +180,29 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
             last=now
             openedAt=SystemClock.elapsedRealtime()
             if(pages[now].none { it.id==picked }) picked=0
-            if(queue.isEmpty()) set("reading",if(picked>0) picked else pages[now].first().id)
+            if(reciting()==null) set("reading",if(picked>0) picked else pages[now].first().id)
         }
     }
     DisposableEffect(playing!=null) {
         // Android stops this player when the screen turns off, and a whole Para takes about an hour.
         view.keepScreenOn=playing!=null
         onDispose { view.keepScreenOn=false }
+    }
+    LaunchedEffect(Unit) {
+        // Playing and downloading would both write the same recording.
+        AudioDownloads.progress.map { it?.active==true && it.batch.full }.distinctUntilChanged()
+            .collect { if(it && takes.isNotEmpty()) stop() }
+    }
+    if(takes.isNotEmpty()) PlayTakes(takes,onPause={stop()},onWaiting={loading=it},onAyah={ id ->
+        if(id>heard) {
+            val before=heard
+            record((before until id).toList())
+            heard=id
+            follow(before,id)
+        }
+    }) { ok ->
+        silence()
+        if(ok) record((heard..passage.end).toList()) else reciteAyahs(heard)
     }
     if(refs.isNotEmpty()) PlayRecordings(refs,qari.id,onPause={stop()},onReady={}) { ok ->
         val clip=queue.getOrNull(at) ?: return@PlayRecordings
@@ -169,11 +216,7 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
                 if(next==null) { picked=0; queue=emptyList() }
                 else {
                     at++
-                    set("reading",next.ayah)
-                    // Turn the page with the reciter, unless the reader has moved to another page.
-                    val target=pageOf(next.ayah)
-                    if(target!=pager.currentPage && pageOf(clip.ayah)==pager.currentPage)
-                        scope.launch { pager.animateScrollToPage(target) }
+                    follow(clip.ayah,next.ayah)
                 }
             }
         }
@@ -186,7 +229,7 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
                 contentPadding=PaddingValues(horizontal=4.dp)) {
                 Glyph(if(playing!=null) R.drawable.ic_stop else R.drawable.ic_play,19)
                 Spacer(Modifier.width(6.dp))
-                Text((if(playing!=null) l("Stop","روکیں") else l("Recite para","پارے کی تلاوت"))+" · "+db.ref(target),
+                Text((if(playing!=null && loading) l("Loading","لوڈ ہو رہا ہے") else if(playing!=null) l("Stop","روکیں") else l("Recite para","پارے کی تلاوت"))+" · "+db.ref(target),
                     fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             val sizeLabel=if(largePages) l("Show whole pages","پورا صفحہ دکھائیں") else l("Larger text","بڑی تحریر")
@@ -194,7 +237,7 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
                 Text("Aa",fontFamily=Sans,fontSize=17.sp,fontWeight=FontWeight.SemiBold,color=if(largePages) GOLD else GREEN)
             }
             ResetRead(passage.start..passage.end,false,title,compact=true) {
-                queue=emptyList()
+                silence()
                 unmarked=intArrayOf()
                 picked=0
                 // Restart the clock too, or the page just cleared would count as read when it turns.
@@ -219,7 +262,7 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
                                 maxLines=1,overflow=TextOverflow.Ellipsis)
                         }
                         ParahPage(pages[index],playing ?: picked,playing!=null) { id ->
-                            if(playing!=null) queue=emptyList()
+                            if(playing!=null) silence()
                             picked=if(picked==id && playing==null) 0 else id
                             set("reading",if(picked>0) picked else pages[index].first().id)
                         }
@@ -278,7 +321,7 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
             }
         }
     }
-    if(offlineAudio) OfflineAudioDialog(passage.start,passage.end,title) { offlineAudio=false }
+    if(offlineAudio) OfflineAudioDialog(passage.start,passage.end,title,full=true) { offlineAudio=false }
 }
 
 private fun printed(ayahs:List<PageAyah>, lit:Int, number:Color, glow:Color)=buildAnnotatedString {

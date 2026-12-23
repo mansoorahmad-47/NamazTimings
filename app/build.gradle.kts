@@ -65,6 +65,8 @@ dependencies {
     // sign-in/authorization API; Drive itself is called over plain HTTPS.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("androidx.activity:activity-compose:1.9.3")
+    // Streams and saves the full recordings behind the 15-page Para (Recordings.kt).
+    implementation("androidx.media3:media3-exoplayer:1.6.1")
 
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)

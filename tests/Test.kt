@@ -969,6 +969,27 @@ fun main() {
         check("pages keep every ayah once and in order", cuts.size==15 && cuts.first()==0 && cuts.zipWithNext().all { (a,b)->a<b } &&
             filled.sum()==uneven.sum())
         check("no page is much fuller than another", filled.max()-filled.min()<=uneven.max(), filled)
+        // Run from the project folder: these read the timings that ship with the app.
+        val timings=java.io.File("app/src/main/assets/"+FullRecitation.ASSET).readBytes()
+        val recordings=QuranReading.reciters.associate { it.id to FullRecitation.read(timings,it.id) }
+        check("every reciter has full recordings", recordings.values.all { it!=null } && FullRecitation.read(timings,999)==null)
+        val everything=recordings.values.map { it!!.takes(1,QuranReading.LAST) }
+        check("full recordings hold every ayah once and in order", everything.all { all ->
+            all.size==114 && all.first().first==1 && all.last().last==QuranReading.LAST && all.zipWithNext().all { (a,b)->a.last+1==b.first } })
+        check("no part reaches past its recording", everything.flatten().all { it.from>=0 && it.length>0 && it.from+it.length<=it.fileSize })
+        val turki=recordings.getValue(25)!!
+        val firstPara=turki.takes(1,148)
+        check("a Para plays as one part for each surah", firstPara.map { it.first to it.last }==listOf(1 to 7,8 to 148))
+        check("a Para stops where the next one begins", recordings.values.all { full ->
+            val ending=full!!.takes(1,148).last()
+            full.takes(149,259).single().from==ending.from+ending.length })
+        val three=turki.takes(10,12).single()
+        val lengths=(10..12).map { turki.takes(it,it).single().millis }
+        check("ayahs change at the moment the next one begins", three.millis==lengths.sum() && three.ayahAt(0)==10 &&
+            three.ayahAt(lengths[0]-1L)==10 && three.ayahAt(lengths[0].toLong())==11 && three.ayahAt(Long.MAX_VALUE)==12)
+        check("bytes match the time they play", turki.takes(8,8).single().let { it.length==it.millis*192L/8 }, lengths)
+        check("Abdul Basit's incomplete Al-Baqara is replaced", recordings.getValue(10)!!.takes(7,8).map { it.url.substringAfterLast("//").substringBefore('/') }==
+            listOf("download.quranicaudio.com","cdn.mp3quran.net"))
         check("consecutive waqf signs join the same word", QuranReading.forDisplay("\u0627 \u06DC \u06D7 \u0647")=="\u0627\u06DC\u06D7 \u0647")
         check("rub and sajdah marks keep their spaces", "\u06DE \u0628 \u06E9".let { QuranReading.forDisplay(it)==it })
         check("no narrator replaces a mismatched text", (0..7).all {

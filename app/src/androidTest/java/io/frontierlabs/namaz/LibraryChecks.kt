@@ -5,6 +5,8 @@ import android.app.Instrumentation
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import io.frontierlabs.namaz.core.Lang
 import io.frontierlabs.namaz.core.ThemeMode
 import android.content.Intent
@@ -27,6 +29,7 @@ import java.util.concurrent.TimeUnit
 /** Offline smoke checks against the installed APK. No account, permissions or live backup. */
 class LibraryChecks : Instrumentation() {
     private var readerMode = "surah"
+    private var recitationReport = ""
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         readerMode = arguments?.getString("readerMode") ?: "surah"
@@ -46,6 +49,10 @@ class LibraryChecks : Instrumentation() {
             if(readerMode=="queue") {
                 check(targetContext.packageName.endsWith(".readerqa") || targetContext.packageName.endsWith(".setupqa"))
                 checkAyahPlayer(targetContext)
+                return@runCatching
+            }
+            if(readerMode.startsWith("recitation")) {
+                checkRecitation(offline=readerMode=="recitationOffline")
                 return@runCatching
             }
             val db = Library.open(targetContext)
@@ -156,6 +163,7 @@ class LibraryChecks : Instrumentation() {
                 ?: if (readerMode=="backup") "Drive backup scheduling checks passed."
                    else if (readerMode=="finder") "Finder inline video advanced without a play gesture."
                    else if (readerMode=="audio") "Reciter playback preparation and offline audio checks passed."
+                   else if (readerMode.startsWith("recitation")) "Unbroken recitation checks passed.\n"+recitationReport
                    else if (readerMode=="queue") "Continuous recitation, cached handoff and stop checks passed."
                    else "Library, search, progress restore and daily job checks passed.") })
     }
@@ -226,6 +234,63 @@ class LibraryChecks : Instrumentation() {
                 preview.destroy()
                 activity.finish()
             }
+        }
+    }
+    /**
+     * Real streaming in the isolated QA app only. Four reciters recite 1:6 to 2:2 at once: a constant and a
+     * varying bitrate, both servers, and a change of surah. Run it online first, then offline from what it saved.
+     */
+    private fun checkRecitation(offline:Boolean) {
+        check(targetContext.packageName.endsWith(".setupqa"))
+        class Run(val voice:Int) {
+            val takes=checkNotNull(Recordings.of(targetContext,voice)).takes(6,9)
+            lateinit var player:ExoPlayer
+            val heard=mutableListOf<Int>()
+            val reached=LongArray(takes.size)
+            var began=0L
+            var ended=0L
+            var waits=0
+        }
+        val runs=listOf(25,19,10,14).map(::Run)
+        if(offline) check(targetContext.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork==null)
+        runs.forEach { run ->
+            if(offline) check(Recordings.saved(targetContext,run.takes)==run.takes.sumOf { it.length }) { "Not saved: "+run.voice }
+            check(Recordings.playable(targetContext,run.takes))
+        }
+        val deadline=SystemClock.elapsedRealtime()+120_000L
+        runOnMainSync { runs.forEach { it.player=Recordings.player(targetContext,it.takes); it.player.prepare(); it.player.play() } }
+        try {
+            while(runs.any { it.ended==0L }) {
+                val now=SystemClock.elapsedRealtime()
+                check(now<deadline) { "Recitation stalled: "+runs.map { it.voice to it.heard } }
+                runOnMainSync {
+                    for(run in runs.filter { it.ended==0L }) {
+                        run.player.playerError?.let { throw it }
+                        val item=run.player.currentMediaItemIndex
+                        val at=run.player.currentPosition
+                        when(run.player.playbackState) {
+                            Player.STATE_ENDED -> { run.ended=now; continue }
+                            Player.STATE_BUFFERING -> if(run.began>0) run.waits++
+                            // Four players starting at once can stutter, so measure from the fifth second.
+                            else -> if(run.began==0L && item==0 && at>5000) run.began=now-at
+                        }
+                        run.reached[item]=maxOf(run.reached[item],at)
+                        val ayah=run.takes[item].ayahAt(at)
+                        if(run.heard.lastOrNull()!=ayah) run.heard.add(ayah)
+                    }
+                }
+                SystemClock.sleep(40)
+            }
+        } finally { runOnMainSync { runs.forEach { it.player.release() } } }
+        recitationReport=runs.joinToString("\n") { run ->
+            "Voice "+run.voice+": ayahs "+run.heard+", played "+(run.ended-run.began)+" ms of "+run.takes.sumOf { it.millis }+
+                ", parts "+run.reached.toList()+" of "+run.takes.map { it.millis }+", waits "+run.waits
+        }
+        for(run in runs) {
+            check(run.heard==(6..9).toList() && run.waits==0) { recitationReport }
+            // Any break between ayahs, or a wrong cut, would show up here.
+            check(kotlin.math.abs(run.ended-run.began-run.takes.sumOf { it.millis })<700) { recitationReport }
+            check(run.takes.indices.all { kotlin.math.abs(run.reached[it]-run.takes[it].millis)<350 }) { recitationReport }
         }
     }
     /** Real single-verse downloads in the isolated QA app only. */

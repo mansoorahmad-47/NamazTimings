@@ -16,13 +16,16 @@ import io.frontierlabs.namaz.core.QuranReading
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
-internal data class AudioBatch(val start:Int,val end:Int,val voice:Int,val label:String) {
+/** With [kilobytes], the batch is one unbroken recitation from the full recordings instead of a file for each ayah. */
+internal data class AudioBatch(val start:Int,val end:Int,val voice:Int,val label:String,val kilobytes:Int=0) {
     init {
         require(start in 1..QuranReading.LAST && end in start..QuranReading.LAST)
         require(QuranReading.isRecording(voice))
     }
-    val total get()=end-start+1
+    val full get()=kilobytes>0
+    val total get()=if(full) kilobytes else end-start+1
     fun refs(db:Library)=db.audioRefs(start,end)
 }
 internal enum class AudioPhase { RUNNING, STOPPING, COMPLETE, PAUSED, FAILED, NO_SPACE }
@@ -46,6 +49,15 @@ internal object AudioDownloads {
         job=scope.launch {
             var done=0
             try {
+                if(batch.full) {
+                    val takes=withContext(Dispatchers.IO) { checkNotNull(Recordings.of(app,batch.voice)).takes(batch.start,batch.end) }
+                    Recordings.save(app,takes) { bytes ->
+                        done=(bytes/1024).toInt()
+                        mutableProgress.update { if(it?.phase==AudioPhase.RUNNING) AudioProgress(batch,done,AudioPhase.RUNNING) else it }
+                    }
+                    mutableProgress.value=AudioProgress(batch,batch.total,AudioPhase.COMPLETE)
+                    return@launch
+                }
                 val refs=withContext(Dispatchers.IO) { batch.refs(db) }
                 check(refs.size==batch.total)
                 // Count first so resuming displays the already downloaded total immediately.
@@ -81,12 +93,16 @@ internal object AudioDownloads {
     }
     suspend fun count(context:Context,db:Library,batch:AudioBatch):Int =
         withContext(Dispatchers.IO) {
-            batch.refs(db).count { LibraryMedia.isAudioSaved(context,it,batch.voice) }
+            if(batch.full) {
+                val takes=checkNotNull(Recordings.of(context,batch.voice)).takes(batch.start,batch.end)
+                val saved=Recordings.saved(context,takes)
+                if(saved>=takes.sumOf { it.length }) batch.total else (saved/1024).toInt()
+            } else batch.refs(db).count { LibraryMedia.isAudioSaved(context,it,batch.voice) }
         }
 }
 
 @Composable
-internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,onDismiss:()->Unit) {
+internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,full:Boolean=false,onDismiss:()->Unit) {
     val context=LocalContext.current.applicationContext
     val scope=rememberCoroutineScope()
     val progress by AudioDownloads.progress.collectAsState()
@@ -97,12 +113,21 @@ internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,onDismiss:(
     val available=QuranReading.isRecording(translationTrack)
     val qari=reciter
     val tracks=if(available) listOf(qari.id,translationTrack) else listOf(qari.id)
-    fun label(track:Int)=if(track==qari.id) l("Arabic recitation · ","عربی تلاوت · ")+qari.label(lang)
+    // The size of the unbroken recitation, once known. Zero offers separate ayahs.
+    val kilobytes by produceState(if(full) null else 0,start,end,qari.id) {
+        if(full) value=withContext(Dispatchers.IO) {
+            runCatching { Recordings.of(context,qari.id)?.takes(start,end)?.sumOf { it.length } }.getOrNull() ?: 0L
+        }.let { ((it+1023)/1024).toInt() }
+    }
+    fun label(track:Int)=if(track==qari.id && full) l("Unbroken recitation · ","مسلسل تلاوت · ")+qari.label(lang)
+        else if(track==qari.id) l("Arabic recitation · ","عربی تلاوت · ")+qari.label(lang)
         else l("Translation · ","ترجمہ · ")+voiceName(track)
     fun batch(track:Int):AudioBatch {
         val range=start..end
-        return AudioBatch(range.first,range.last,track,title+" · "+label(track))
+        return AudioBatch(range.first,range.last,track,title+" · "+label(track),if(track==qari.id) kilobytes ?: 0 else 0)
     }
+    fun amount(done:Int,batch:AudioBatch)=if(batch.full) "${(done+512)/1024} / ${(batch.total+512)/1024} MB"
+        else done.toString()+" / "+batch.total
     var counts by remember(start,end,tracks) { mutableStateOf<Map<Int,Int>>(emptyMap()) }
     var reload by remember { mutableIntStateOf(0) }
     var removeTrack by remember { mutableStateOf<Int?>(null) }
@@ -110,8 +135,8 @@ internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,onDismiss:(
     var removing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
 
-    LaunchedEffect(start,end,tracks,running,reload) {
-        if(running) return@LaunchedEffect
+    LaunchedEffect(start,end,tracks,running,reload,kilobytes) {
+        if(running || kilobytes==null) return@LaunchedEffect
         counts=try {
             tracks.associateWith { AudioDownloads.count(context,db,batch(it)) }
         } catch(e:CancellationException) { throw e } catch(_:Exception) { emptyMap() }
@@ -141,7 +166,7 @@ internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,onDismiss:(
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Text(state.batch.label,fontWeight=FontWeight.SemiBold,fontSize=13.sp)
                             LinearProgressIndicator(progress={state.done.toFloat()/state.batch.total},modifier=Modifier.fillMaxWidth())
-                            Text(state.done.toString()+" / "+state.batch.total+" "+l("verses","آیات"),fontSize=12.sp)
+                            Text(amount(state.done,state.batch)+(if(state.batch.full) "" else " "+l("verses","آیات")),fontSize=12.sp)
                             Text(when(state.phase) {
                                 AudioPhase.RUNNING -> l("Downloading…","ڈاؤن لوڈ جاری ہے…")
                                 AudioPhase.STOPPING -> l("Stopping after current file…","موجودہ فائل کے بعد رک رہا ہے…")
@@ -162,7 +187,7 @@ internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,onDismiss:(
                     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(label(track),fontWeight=FontWeight.SemiBold,fontSize=14.sp)
                         Text(if(count==null) l("Checking saved files…","محفوظ فائلیں دیکھ رہا ہے…")
-                            else count.toString()+" / "+total+" "+l("saved","محفوظ"),
+                            else amount(count,batch(track))+" "+l("saved","محفوظ"),
                             color=MUTED,fontSize=12.sp)
                         Button(onClick={startDownload(track)},enabled=!running && !removing && count!=null && count<total,
                             shape=R16,modifier=Modifier.fillMaxWidth()) {
@@ -203,7 +228,13 @@ internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,onDismiss:(
                 removing=true
                 error=false
                 scope.launch {
-                    try { withContext(Dispatchers.IO) { LibraryMedia.removeAudio(context,batch(track).refs(db),track) } }
+                    try {
+                        val batch=batch(track)
+                        withContext(Dispatchers.IO) {
+                            if(batch.full) Recordings.remove(context,checkNotNull(Recordings.of(context,track)).takes(start,end))
+                            else LibraryMedia.removeAudio(context,batch.refs(db),track)
+                        }
+                    }
                     catch(e:CancellationException){throw e} catch(_:Exception){error=true}
                     finally { removing=false;reload++ }
                 }
