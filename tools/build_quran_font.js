@@ -7,8 +7,9 @@
  *
  * Upstream draws U+06D6..U+06DC at one fixed height far above the letters and has no
  * anchors joining them to ordinary letters. This adds those anchors, so a sign sits just
- * above the last letter of its word, or above that letter's harakat. Only the GPOS and
- * GDEF tables change: outlines, letter shapes and all other marks stay as they were.
+ * above its word, clear of the harakat, and is centred on the end (left edge) of the last
+ * letter as in the printed Madinah mushaf. Only the GPOS and GDEF tables change: outlines,
+ * letter shapes and all other marks stay as they were.
  *
  * A sign attaches only when it directly follows its word, without the space that Tanzil
  * puts there. See QuranReading.forDisplay.
@@ -20,17 +21,23 @@ const SOURCE_SHA256 = 'e2a47644762d16bdfb6d33e0d8db8c6ff30beae84150ef5a705316bbd
 
 const GAP = 30;          // extra space between a letter and its sign
 const MARK_GAP = 45;     // extra space between a haraka and its sign
-const SHIFT_LEFT = 120;  // moves wide signs off the previous letter, over the word space
+const END = -10;         // centre of the sign, measured from where the last letter ends
+const AFTER_HEH = 50;    // same for small waw, measured from its right: the end of the heh in لَهُۥ
+const STEP = 20;         // letters whose signs move by nearly the same distance share a rule
 const LOWEST = 831;      // keeps signs after low letters in the same row
 const TALL_TOP = 640;    // outlines at least this high count as tall letters...
-const TALL_RAISE = 120;  // ...and clear the tanween before them, as in حَنِيفًا
+const TALL_RAISE = 150;  // ...and clear the tanween before them, as in حَنِيفًا
 const SMALL_WAW_Y = 1110; // clears the damma before small waw, as in لَهُۥ
+const SMALL_MEEM_SIDE = 200; // how far small meem stands to the left of its tanween
 
 // Lookups in the source font. The checksum above guarantees these indices.
 const SIGN_LOOKUP = 19;   // holds the signs' own anchors, but only for tatweel
 const HARAKA_LOOKUP = 22; // where harakat attach to letters
 const STACK_LOOKUP = 30;  // mark on mark, above the letter
-const SMALL_WAW_FORMS = [110, 1276];
+const DAGGER_LOOKUP = 25; // where dagger alef attaches to alef maksura
+const SMALL_WAW_FORMS = [110, 1276], SMALL_YEH = 111;
+const MADDAH_ALEFS = [26, 432, 770, 1020, 1030, 1122]; // alone and joined to other letters
+const MADDAHS = [70, 109], DAGGER_ALEF = 89, TANWEEN = [62, 63], SMALL_MEEM = 107;
 
 const [source, target] = process.argv.slice(2);
 if (!source || !target) throw new Error('Usage: node tools/build_quran_font.js <upstream.ttf> <output.ttf>');
@@ -107,21 +114,35 @@ const signLookup = lookup(SIGN_LOOKUP), harakaLookup = lookup(HARAKA_LOOKUP), st
 
 const signs = range(7).map(i => glyphFor(0x6d6 + i)).sort((a, b) => a - b).map(glyph => {
   const o = signLookup.markArray, a = anchor(o + u16(o + 4 + 4 * signLookup.marks.indexOf(glyph)));
-  return { glyph, x: a.x + SHIFT_LEFT, y: a.y };
+  const box = bounds(glyph);
+  return { glyph, x: Math.round((box.left + box.right) / 2), y: a.y };
 });
 
+// A sign first goes where a haraka would, then moves by `shift` to the end of the letter.
+// The second step is separate because a sign above a haraka cannot see the letter below it.
 const letters = harakaLookup.bases.map((glyph, i) => {
   const o = harakaLookup.baseArray, a = anchor(o + u16(o + 2 + 2 * i)), box = bounds(glyph);
-  if (SMALL_WAW_FORMS.includes(glyph)) return { glyph, x: a.x, y: SMALL_WAW_Y };
-  const raise = box && box.top >= TALL_TOP ? TALL_RAISE : 0;
-  return { glyph, x: a.x, y: Math.max(a.y + GAP, LOWEST) + raise };
-}).filter(l => !signLookup.bases.includes(l.glyph));
+  const smallWaw = SMALL_WAW_FORMS.includes(glyph), end = smallWaw ? box.right + AFTER_HEH : END;
+  const shift = STEP * Math.round((end - a.x) / STEP);
+  if (smallWaw) return { glyph, x: a.x, y: SMALL_WAW_Y, shift };
+  const raise = box.top >= TALL_TOP ? TALL_RAISE : 0;
+  return { glyph, x: a.x, y: Math.max(a.y + GAP, LOWEST) + raise, shift };
+}).filter(l => !signLookup.bases.includes(l.glyph))
+  // The font draws alef with maddah as one shape, which takes no harakat but does take signs.
+  .concat(MADDAH_ALEFS.map(glyph => ({ glyph, x: END, y: bounds(glyph).top + MARK_GAP, shift: 0 })))
+  .sort((a, b) => a.glyph - b.glyph);
 
 const classes = glyphClasses(tables.GDEF.at + u16(tables.GDEF.at + 4));
 const harakat = range(u16(tables.maxp.at + 4)).filter(g => classes[g] === 3)
   .map(glyph => ({ glyph, box: bounds(glyph) })).filter(m => m.box && m.box.bottom > 400)
-  .map(({ glyph, box }) => ({ glyph, x: Math.round((box.left + box.right) / 2), y: box.top + MARK_GAP }));
+  .map(({ glyph, box }) => {
+    const o = harakaLookup.markArray, i = harakaLookup.marks.indexOf(glyph);
+    const x = i < 0 ? Math.round((box.left + box.right) / 2) : anchor(o + u16(o + 4 + 4 * i)).x;
+    return { glyph, x, y: box.top + MARK_GAP };
+  });
 
+const markSets = tables.GDEF.at + u16(tables.GDEF.at + 12);
+const signOnlySet = u16(markSets + 2); // the number of the set that buildGdef adds
 const coverageTable = glyphs => words([1, glyphs.length, ...glyphs]);
 const anchors = points => points.flatMap(p => [1, p.x, p.y]);
 /** MarkBasePos and MarkMarkPos share this layout when there is a single mark class. */
@@ -138,36 +159,110 @@ function attachment(targets) {
   return Buffer.concat([words([1, at[0], at[1], 1, at[2], at[3]]), ...parts]);
 }
 
-/** Give two lookups a second subtable. Lookup order and every feature stay unchanged. */
+/** Where a sign above `mark` lands on each letter that the given lookup joins the mark to. */
+function signAbove(mark, l) {
+  const m = l.markArray, own = anchor(m + u16(m + 4 + 4 * l.marks.indexOf(mark)));
+  const target = harakat.find(h => h.glyph === mark);
+  return new Map(l.bases.map((glyph, i) => {
+    const a = anchor(l.baseArray + u16(l.baseArray + 2 + 2 * i));
+    return [glyph, { x: a.x - own.x + target.x, y: a.y - own.y + target.y }];
+  }));
+}
+
+/** Marks that hang low or to one side would take the sign with them. These rules bring it back. */
+function corrections() {
+  const onSmall = signAbove(MADDAHS[0], harakaLookup), onDagger = signAbove(DAGGER_ALEF, lookup(DAGGER_LOOKUP));
+  const letter = glyph => letters.find(l => l.glyph === glyph), rules = [], groups = {};
+  for (const glyph of [...SMALL_WAW_FORMS, SMALL_YEH])
+    rules.push({ before: [MADDAHS, [glyph]], x: 0, y: letter(glyph).y - onSmall.get(glyph).y });
+  for (const [glyph, sign] of onDagger) {
+    const l = letter(glyph);
+    if (l && sign.y < LOWEST) (groups[[l.x - sign.x, l.y - sign.y]] = groups[[l.x - sign.x, l.y - sign.y]] || []).push(glyph);
+  }
+  for (const [move, glyphs] of Object.entries(groups)) {
+    const [x, y] = move.split(',').map(Number);
+    rules.push({ before: [[DAGGER_ALEF], glyphs], x, y });
+  }
+  rules.push({ before: [[SMALL_MEEM], TANWEEN, letters.map(l => l.glyph)], x: SMALL_MEEM_SIDE, y: 0 });
+  return rules;
+}
+
+/** The new lookups. The first RUN of them go in a feature; those apply the others, which move signs. */
+const RUN = 2;
+function newLookups() {
+  const first = lookupCount + RUN, rules = corrections();
+  const shifts = [...new Set(letters.map(l => l.shift))].sort((a, b) => a - b);
+  const classTable = pairs => words([2, pairs.length, ...pairs.flatMap(([glyph, value]) => [glyph, glyph, value])]);
+  const signCoverage = coverageTable(signs.map(s => s.glyph));
+  const RULE = 14, ruleSet = words([shifts.length, ...shifts.map((_, i) => 2 + 2 * shifts.length + RULE * i),
+    // One letter before, the sign itself, nothing after, then apply that letter's distance.
+    ...shifts.flatMap((_, i) => [1, i + 1, 1, 0, 1, 0, first + i])]);
+  const parts = [signCoverage,
+    classTable(letters.map(l => [l.glyph, shifts.indexOf(l.shift) + 1]).sort((a, b) => a[0] - b[0])),
+    classTable(signs.map(s => [s.glyph, 1])), classTable([]), ruleSet];
+  const at = [16];
+  parts.forEach(p => at.push(at[at.length - 1] + p.length));
+  // The filter set holds only the signs, so harakat between letter and sign are skipped.
+  const choose = Buffer.concat([words([8, 16, 1, 10, signOnlySet]),
+    words([2, at[0], at[1], at[2], at[3], 2, 0, at[4]]), ...parts]);
+  // This lookup has no filter because its rules must see the marks before the sign.
+  const subtables = rules.map(({ before }, i) => {
+    const covers = [...before.map(coverageTable), signCoverage], at = [2 * (before.length + 8)];
+    covers.forEach(c => at.push(at[at.length - 1] + c.length));
+    return Buffer.concat([words([3, before.length, ...at.slice(0, before.length), 1, at[before.length],
+      0, 1, 0, first + shifts.length + i]), ...covers]);
+  });
+  let next = 6 + 2 * rules.length;
+  const starts = subtables.map(t => (next += t.length) - t.length);
+  const correct = Buffer.concat([words([8, 0, rules.length, ...starts]), ...subtables]);
+  const move = (x, y) => Buffer.concat([words([1, 0, 1, 8, 1, 10, 3, x, y]), signCoverage]);
+  return [choose, correct, ...shifts.map(x => move(x, 0)), ...rules.map(r => move(r.x, r.y))];
+}
+
+/** Give two lookups a second subtable, then add the new lookups to the `mkmk` feature. */
 function buildGpos() {
   const old = table('GPOS'), list = lookupList - gpos, bodyAt = list + 2 + 2 * lookupCount;
-  const RECORD = 28, inserted = 2 * RECORD, onLetters = attachment(letters), onHarakat = attachment(harakat);
-  const pad = old.length % 2, end = old.length + inserted + pad;
-  const record = (index, l, added) => {
-    const out = Buffer.alloc(RECORD), at = bodyAt + index * RECORD;
+  const added = newLookups(), run = words(range(RUN).map(i => lookupCount + i)), RECORD = 28, records = 2 * RECORD;
+  const onLetters = attachment(letters), onHarakat = attachment(harakat);
+  const pad = old.length % 2, newList = list + run.length, newBodyAt = bodyAt + run.length + 2 * added.length;
+  const moved = newBodyAt + records - bodyAt, end = old.length + moved + pad;
+
+  const features = old.readUInt16BE(6), head = Buffer.from(old.slice(0, list));
+  const entry = range(old.readUInt16BE(features)).map(i => features + 2 + 6 * i);
+  const mkmk = entry.filter(o => old.toString('latin1', o, o + 4) === 'mkmk');
+  if (mkmk.length !== 1 || features > list) throw new Error('Unexpected feature list');
+  const feature = old.readUInt16BE(mkmk[0] + 4), count = old.readUInt16BE(features + feature + 2);
+  const insertAt = features + feature + 4 + 2 * count;
+  head.writeUInt16BE(count + RUN, features + feature + 2);
+  entry.filter(o => old.readUInt16BE(o + 4) > feature).forEach(o => head.writeUInt16BE(old.readUInt16BE(o + 4) + run.length, o + 4));
+  head.writeUInt16BE(newList, 8);
+
+  const record = (index, l, extra) => {
+    const out = Buffer.alloc(RECORD), at = newBodyAt + index * RECORD;
     [9, l.flag, 2, 12, 20, l.filter].forEach((v, i) => out.writeUInt16BE(v, 2 * i));
-    [l.sub - gpos + inserted, added].forEach((offset, i) => {
+    [l.sub - gpos + moved, extra].forEach((offset, i) => {
       out.writeUInt16BE(1, 12 + 8 * i);
       out.writeUInt16BE(l.type, 14 + 8 * i);
       out.writeUInt32BE(offset - (at + 12 + 8 * i), 16 + 8 * i);
     });
     return out;
   };
-  const head = Buffer.from(old.slice(0, bodyAt));
-  for (const i of range(lookupCount)) {
-    const o = list + 2 + 2 * i, moved = { [SIGN_LOOKUP]: 0, [STACK_LOOKUP]: RECORD }[i];
-    // writeUInt16BE throws if an offset no longer fits.
-    head.writeUInt16BE(moved === undefined ? head.readUInt16BE(o) + inserted : bodyAt - list + moved, o);
-  }
-  return Buffer.concat([head, record(0, signLookup, end), record(1, stackLookup, end + onLetters.length),
-    old.slice(bodyAt), Buffer.alloc(pad), onLetters, onHarakat]);
+  const rebuilt = { [SIGN_LOOKUP]: newBodyAt - newList, [STACK_LOOKUP]: newBodyAt - newList + RECORD };
+  const offsets = range(lookupCount).map(i => rebuilt[i] || old.readUInt16BE(list + 2 + 2 * i) + moved - run.length);
+  let at = end + onLetters.length + onHarakat.length - newList;
+  added.forEach(l => { offsets.push(at); at += l.length; });
+  if (at > 0xffff) throw new Error('Lookup offsets no longer fit');
+  return Buffer.concat([head.slice(0, insertAt), run, head.slice(insertAt),
+    words([offsets.length, ...offsets]), record(0, signLookup, end), record(1, stackLookup, end + onLetters.length),
+    old.slice(bodyAt), Buffer.alloc(pad), onLetters, onHarakat, ...added]);
 }
 
-/** Let the mark-on-mark lookup see the signs and every haraka above a letter. */
+/** Let the mark-on-mark lookup see the signs and every haraka above a letter, and add a signs-only set. */
 function buildGdef() {
-  const old = table('GDEF'), at = tables.GDEF.at + u16(tables.GDEF.at + 12);
+  const old = table('GDEF'), at = markSets;
   const sets = range(u16(at + 2)).map(i => coverage(at + u32(at + 4 + 4 * i)));
   sets[stackLookup.filter] = [...new Set([...sets[stackLookup.filter], ...harakat.map(m => m.glyph)])].sort((a, b) => a - b);
+  sets.push(signs.map(s => s.glyph));
   const header = Buffer.alloc(4 + 4 * sets.length), body = sets.map(coverageTable);
   header.writeUInt16BE(1, 0);
   header.writeUInt16BE(sets.length, 2);

@@ -398,8 +398,9 @@ Review changes to source editions and IDs before replacing the pack. Update
 the extracted database version in Library.kt if the pack changes.
 
 The bundled `amiriquran.ttf` is Amiri Quran 1.003 with added anchors that place
-waqf signs just above their word. Do not replace it with the upstream file:
-run `node tools/build_quran_font.js` on that file instead.
+waqf signs just above the end of their word, as in the printed Madinah mushaf.
+Do not replace it with the upstream file: run `node tools/build_quran_font.js`
+on that file instead.
 
 To run offline checks against an installed debug build, use a test device.
 
