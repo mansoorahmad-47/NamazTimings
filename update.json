@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 19,
-  "latestVersionName": "2.5.0",
+  "latestVersionCode": 20,
+  "latestVersionName": "2.5.1",
   "minSupportedVersionCode": 0,
-  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.5.0/NamazTimings.apk",
-  "notes": "Adds 15-page paras that read like a printed Quran, with recitation that never pauses between ayahs. You can also unmark read ayahs, reset a surah, and see clearly where each surah ends."
+  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.5.1/NamazTimings.apk",
+  "notes": "Switch an open para between the normal view and 15 pages from the top of the screen. Also new since 2.4.3: 15-page paras like a printed Quran, recitation without breaks between ayahs, unmarking read ayahs and clear surah endings."
 }
