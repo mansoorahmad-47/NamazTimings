@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 15,
-  "latestVersionName": "2.4.1",
+  "latestVersionCode": 16,
+  "latestVersionName": "2.4.2",
   "minSupportedVersionCode": 0,
-  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.4.1/NamazTimings.apk",
-  "notes": "Fixes the Google Drive backup crash and lets the live camera view start automatically in Google Qibla Finder after you allow camera access."
+  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.4.2/NamazTimings.apk",
+  "notes": "Choose from 14 Quran reciters during setup or in Reading settings. Preview voices and download your choice for offline listening. Mishary Alafasy stays selected by default."
 }
