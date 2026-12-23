@@ -452,7 +452,7 @@ app/src/main/java/io/frontierlabs/namaz/
   UpdateReceiver.kt     the daily new-version check
   SelfUpdate.kt         download and install updates in-app
   DriveBackup.kt        optional progress backup to the user's Google Drive
-tests/Test.kt           330 tests, runnable on a plain JVM
+tests/Test.kt           354 tests, runnable on a plain JVM
 ```
 
 **Releasing a new version.** Bump `versionCode` and `versionName` in
