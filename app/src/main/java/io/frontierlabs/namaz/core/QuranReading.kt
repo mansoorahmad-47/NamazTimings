@@ -101,6 +101,14 @@ object QuranReading {
         return if(isUrduEdition(edition)) DISPLAYED_URDU else DISPLAYED_ENGLISH
     }
 
+    private val waqfSpace = Regex(" (?=[\\u06D6-\\u06DC])")
+    /**
+     * Tanzil puts a space before each waqf sign. Joined to its word instead, the sign sits
+     * above the last letter and can't wrap onto the next line by itself.
+     * For drawing only: Tanzil's terms require the stored text to stay verbatim.
+     */
+    fun forDisplay(ayah: String) = ayah.replace(waqfSpace, "")
+
     /** Only forward traversal counts; reopening at a saved position doesn't mark earlier verses. */
     fun passed(p: Passage, previousIndex: Int, nextIndex: Int): IntRange {
         val size = p.end - p.start + 1

@@ -951,6 +951,10 @@ fun main() {
             QuranReading.translationVoice(QuranReading.SAHEEH,true)==QuranReading.DISPLAYED_ENGLISH &&
             QuranReading.translationVoice(QuranReading.JALANDHRY,true)==QuranReading.DISPLAYED_URDU)
         check("Usmani offers translation speech only", QuranReading.translationVoice(3)==QuranReading.DISPLAYED_URDU)
+        // Escapes keep the invisible spaces and combining signs readable here.
+        check("waqf sign joins its word", QuranReading.forDisplay("\u0628\u064E \u06DB \u0641 \u06DA")=="\u0628\u064E\u06DB \u0641\u06DA")
+        check("consecutive waqf signs join the same word", QuranReading.forDisplay("\u0627 \u06DC \u06D7 \u0647")=="\u0627\u06DC\u06D7 \u0647")
+        check("rub and sajdah marks keep their spaces", "\u06DE \u0628 \u06E9".let { QuranReading.forDisplay(it)==it })
         check("no narrator replaces a mismatched text", (0..7).all {
             !QuranReading.downloadableVoice(QuranReading.translationVoice(it))
         })

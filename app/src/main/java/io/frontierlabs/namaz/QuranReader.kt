@@ -30,14 +30,15 @@ internal fun Shelf.Star(id: Int) {
 }
 
 @Composable
-internal fun Shelf.Script(text:String, arabic:Boolean=false, urdu:Boolean=false) {
+internal fun Shelf.Script(text:String, arabic:Boolean=false, urdu:Boolean=false,
+    leading:Double=if(arabic || urdu) 2.12 else 1.55) {
     val rtl=arabic || urdu
     val scale=if (arabic) 23+size*3 else 14+size*2
     Text(text,Modifier.fillMaxWidth(),fontFamily=when {
         arabic -> QuranFont
         urdu -> urFont
         else -> Sans
-    },fontSize=scale.sp,lineHeight=(scale * (if(arabic || urdu) 2.12 else 1.55)).sp,
+    },fontSize=scale.sp,lineHeight=(scale*leading).sp,
         textAlign=if(rtl) TextAlign.Right else TextAlign.Left,
         style=LocalTextStyle.current.copy(textDirection=if(rtl) TextDirection.Rtl else TextDirection.Ltr))
 }
@@ -307,7 +308,8 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                         }
                         Star(v.id)
                     }
-                    Script(v.ar,arabic=true)
+                    // Waqf signs stack above the harakat, so ayahs need more room than other Arabic.
+                    Script(QuranReading.forDisplay(v.ar),arabic=true,leading=2.35)
                     if(!study && selected==v.id && playback==null) {
                         TextButton(onClick={
                             record(v.id..v.id)
