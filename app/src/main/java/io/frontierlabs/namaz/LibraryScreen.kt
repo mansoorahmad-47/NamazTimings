@@ -67,6 +67,16 @@ internal class Shelf(val db: Library, val prefs: SharedPreferences, val lang: La
         else -> l("Device voice","فون کی آواز")
     }
     val size get() = get("size",2)
+    // Kept on this phone only: older versions refuse a Drive backup with a record they don't know.
+    private var pageViewState by mutableStateOf(prefs.getBoolean("quranPages",false))
+    private var largePagesState by mutableStateOf(prefs.getBoolean("quranPagesLarge",false))
+    /** Whether Quran reading resumes in the 15-page view. */
+    var pageView:Boolean
+        get()=pageViewState
+        set(value) { pageViewState=value; prefs.edit().putBoolean("quranPages",value).apply() }
+    var largePages:Boolean
+        get()=largePagesState
+        set(value) { largePagesState=value; prefs.edit().putBoolean("quranPagesLarge",value).apply() }
     val urFont get() = if (get("nastaliq")==1) Nastaliq else Urdu
     fun l(en: String, ur: String) = lang.l(en,ur)
 }
@@ -183,7 +193,7 @@ internal fun LibraryScreen(prefs: SharedPreferences, lang: Lang, quran: Boolean,
     val title=when(page) {
         "quran" -> s.tabQuran
         "more" -> s.tabMore
-        "read","readpara" -> lang.l("Quran reading","تلاوت قرآن")
+        "read","readpara","pages" -> lang.l("Quran reading","تلاوت قرآن")
         "study","studypara" -> lang.l("Translation & Tafseer","ترجمہ اور تفسیر")
         "preview" -> lang.l("Ayah","آیت")
         "settings" -> lang.l("Reading settings","مطالعے کی ترتیبات")
@@ -217,6 +227,10 @@ internal fun LibraryScreen(prefs: SharedPreferences, lang: Lang, quran: Boolean,
                         // entirely new composition, list state, audio and commentary state.
                         var current by rememberSaveable(route) { mutableIntStateOf(id) }
                         key(current) { Reader(page,current) { next -> current=next } }
+                    }
+                    "pages" -> {
+                        var current by rememberSaveable(route) { mutableIntStateOf(id) }
+                        key(current) { ParahReader(current) { next -> current=next } }
                     }
                     "settings" -> ReadingSettings(onBackup,::go)
                     "search" -> Search(::go)
@@ -269,8 +283,12 @@ internal fun ChoiceRow(options: List<String>, selected: Int, onSelect: (Int)->Un
 
 @Composable
 private fun Shelf.QuranHome(go: (String)->Unit) {
-    var study by rememberSaveable { mutableStateOf(false) }
-    var juz by rememberSaveable { mutableStateOf(false) }
+    var studying by rememberSaveable { mutableStateOf(false) }
+    // Surahs, Paras, or Paras laid out as 15 pages. Pages hold only the Arabic, so there is nothing to study.
+    var layout by rememberSaveable { mutableIntStateOf(0) }
+    val juz=layout>0
+    val paged=layout==2
+    val study=studying && !paged
     var query by rememberSaveable { mutableStateOf("") }
     val entries=remember(version){ReadingStore.entries(prefs)}
     val prefix=if (study) "study" else "read"
@@ -288,7 +306,8 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
                 val cursor=get(if(learn) "study" else "reading",1)
                 val done=entries.count { (key,entry)-> key.startsWith(if(learn) "studied." else "read.") && entry.value==1 }
                 val mode=get(if(learn) "studyMode" else "readingMode")==1
-                val resume=(if(learn) "study" else "read") + if(mode) "para" else ""
+                val asPages=!learn && mode && pageView
+                val resume=if(asPages) "pages" else (if(learn) "study" else "read") + if(mode) "para" else ""
                 val color=if(learn) GOLD else GREEN
                 val passage=if(mode) l("Para ","پارہ ")+QuranReading.passage(db.paras,cursor).number
                     else if(lang.rtl) db.chapter(cursor).ar else db.chapter(cursor).name
@@ -302,7 +321,7 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
                         }
                         Row(Modifier.padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
                             Text((if(done>0 || cursor>1) l("Resume","جاری رکھیں") else l("Start","شروع کریں"))+
-                                " · "+passage+"  "+db.ref(cursor),Modifier.weight(1f),fontSize=13.sp,color=color)
+                                " · "+passage+"  "+db.ref(cursor)+if(asPages) l("  · 15 pages","  · 15 صفحات") else "",Modifier.weight(1f),fontSize=13.sp,color=color)
                             Text("$done / 6,236",color=MUTED,fontSize=12.sp,fontFamily=Sans)
                         }
                         Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(FAINT)) {
@@ -319,14 +338,18 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    ChoiceRow(listOf(l("Surahs","سورتیں"), l("Paras","پارے")),if(juz)1 else 0) {
-                        if(juz!=(it==1)) {juz=it==1; query=""}
+                    ChoiceRow(listOf(l("Surahs","سورتیں"), l("Paras","پارے"), l("15 pages","15 صفحات")),layout) {
+                        if(juz!=(it>0)) query=""
+                        layout=it
                     }
                 }
-                Box(Modifier.widthIn(max=128.dp)) {
-                    SelectionMenu(null,listOf(l("Read","تلاوت"),l("Study","مطالعہ")),if(study)1 else 0) { study=it==1 }
+                if(!paged) Box(Modifier.widthIn(max=112.dp)) {
+                    SelectionMenu(null,listOf(l("Read","تلاوت"),l("Study","مطالعہ")),if(study)1 else 0) { studying=it==1 }
                 }
             }
+            if(paged) Text(l("Each para as 15 pages of running ayahs, like a printed Quran. Recitation continues through the whole para.",
+                "ہر پارہ چھپے ہوئے قرآن کی طرح مسلسل آیات کے 15 صفحات میں۔ تلاوت پورے پارے میں جاری رہتی ہے۔"),
+                Modifier.padding(top=8.dp),fontSize=12.sp,color=MUTED)
             OutlinedTextField(query,{query=it.take(72)},singleLine=true,modifier=Modifier.fillMaxWidth().padding(vertical=10.dp),
                 shape=R16, leadingIcon={Glyph(R.drawable.ic_search,19,MUTED)},
                 trailingIcon=if(query.isBlank()) null else { {TextButton(onClick={query=""}) {Text(l("Clear","صاف"))}} },
@@ -365,7 +388,7 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
             val subtitle=if(juz) (if(lang.rtl) c.ar else c.name)+if(c==last) "" else " – "+if(lang.rtl) last.ar else last.name
                 else "$count "+l("ayahs","آیات")
             Row(Modifier.fillMaxWidth().clip(R12).clickable {
-                val route=prefix + if(juz) "para" else ""
+                val route=if(paged) "pages" else prefix + if(juz) "para" else ""
                 go("$route:${exact ?: start}")
             }.padding(horizontal=4.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(12.dp)) {

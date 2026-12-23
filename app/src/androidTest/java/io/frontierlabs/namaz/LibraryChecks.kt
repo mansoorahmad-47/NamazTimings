@@ -19,6 +19,7 @@ import android.content.Context
 import android.os.Bundle
 import io.frontierlabs.namaz.core.Backup
 import io.frontierlabs.namaz.core.Deen
+import io.frontierlabs.namaz.core.ParahPages
 import io.frontierlabs.namaz.core.QuranReading
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -72,7 +73,13 @@ class LibraryChecks : Instrumentation() {
                 check(verses.map { it.id } == (range.start..range.end).toList())
                 check(verses.all { it.juz==i+1 && it.translation.isNotBlank() })
                 check(range.nextStart==db.paras.getOrNull(i+1))
+                val starts=ParahPages.starts(verses.map { ParahPages.weight(it.ayah,QuranReading.opening(it.surah,it.ayah,it.ar).second) })
+                check(starts.size==ParahPages.COUNT && starts.first()==0 && starts.zipWithNext().all { (a,b)->a<b })
             }
+            check(db.chapters.all { c ->
+                val (bismillah,ayah)=QuranReading.opening(c.id,1,db.verses(c.start,c.start,0).single().ar)
+                ayah.isNotBlank() && (bismillah!=null)==QuranReading.hasBismillah(c.id)
+            })
             check(db.verses(1,db.paras[1]-1,0).map { it.surah }.distinct().size>1)
             for (edition in listOf(0, 1, 2, 4, 5, 6, QuranReading.JALANDHRY)) {
                 var count = 0
@@ -108,9 +115,14 @@ class LibraryChecks : Instrumentation() {
                     "studied.100" to 1, "star.21000" to 1, "language" to 1, "tafsir" to 3)) {
                     ReadingStore.put(prefs,key,value)
                 }
-                ReadingStore.markPassed(prefs,true,101..105)
+                ReadingStore.mark(prefs,true,101..105)
                 check((101..105).all { ReadingStore.value(prefs,"studied."+it)==1 })
                 check(ReadingStore.value(prefs,"studied.106")==0)
+                ReadingStore.mark(prefs,true,listOf(102,106),read=false)
+                check(ReadingStore.value(prefs,"studied.102")==0 && ReadingStore.value(prefs,"studied.103")==1)
+                check("studied.106" !in ReadingStore.entries(prefs))
+                ReadingStore.mark(prefs,true,102..102)
+                check(ReadingStore.value(prefs,"studied.102")==1)
                 ReadingStore.put(prefs,"studyMode",1)
                 val file = ProgressFile(days, ReadingStore.entries(prefs))
                 val encoded = file.encode()

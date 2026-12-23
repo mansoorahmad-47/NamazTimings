@@ -41,7 +41,7 @@ internal object QuranStreak {
         val current=read(c,now)
         if(!current.locked(now)) save(c,current.choose(goal,now,Prefs.city(Prefs.get(c)).zone))
     }
-    fun record(c:Context,ids:IntRange) {
+    fun record(c:Context,ids:Iterable<Int>) {
         val now=System.currentTimeMillis()
         val current=read(c,now)
         if(current.goal==0 || current.complete) return

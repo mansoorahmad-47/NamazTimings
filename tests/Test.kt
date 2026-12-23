@@ -953,6 +953,22 @@ fun main() {
         check("Usmani offers translation speech only", QuranReading.translationVoice(3)==QuranReading.DISPLAYED_URDU)
         // Escapes keep the invisible spaces and combining signs readable here.
         check("waqf sign joins its word", QuranReading.forDisplay("\u0628\u064E \u06DB \u0641 \u06DA")=="\u0628\u064E\u06DB \u0641\u06DA")
+        val bismillah="\u0628\u0650\u0633\u0652\u0645\u0650 \u0671\u0644\u0644\u0651\u064E\u0647\u0650 \u0671\u0644\u0631 \u0671\u0644\u062D"
+        check("Bismillah gets its own line", QuranReading.opening(2,1,"$bismillah \u0627\u0644\u0653\u0645\u0653")==(bismillah to "\u0627\u0644\u0653\u0645\u0653") &&
+            QuranReading.opening(108,1,"$bismillah \u0625\u0646 \u0627")==(bismillah to "\u0625\u0646 \u0627"))
+        check("Al-Faatiha, At-Tawbah and later ayahs are not split", listOf(1 to 1,9 to 1,2 to 2).all { (s,a) ->
+            "$bismillah \u0625\u0646".let { QuranReading.opening(s,a,it)==(null to it) } })
+        check("only 112 surahs open with a separate Bismillah", (1..114).count(QuranReading::hasBismillah)==112)
+        check("harakat and waqf signs take no room on a page", ParahPages.weight(2,"\u0628\u064E\u06DB \u0641")==ParahPages.weight(2,"\u0628 \u0641") &&
+            ParahPages.weight(1,"\u0628")>ParahPages.weight(2,"\u0628"))
+        check("even ayahs fill fifteen even pages", ParahPages.starts(List(150){7})==List(15){it*10})
+        check("the smallest Para still has fifteen pages", ParahPages.starts(List(15){it+1})==List(15){it})
+        val uneven=List(200) { 20+it*37%190+if(it%60==0) 210 else 0 }
+        val cuts=ParahPages.starts(uneven)
+        val filled=cuts.mapIndexed { i,start -> uneven.subList(start,cuts.getOrElse(i+1){uneven.size}).sum() }
+        check("pages keep every ayah once and in order", cuts.size==15 && cuts.first()==0 && cuts.zipWithNext().all { (a,b)->a<b } &&
+            filled.sum()==uneven.sum())
+        check("no page is much fuller than another", filled.max()-filled.min()<=uneven.max(), filled)
         check("consecutive waqf signs join the same word", QuranReading.forDisplay("\u0627 \u06DC \u06D7 \u0647")=="\u0627\u06DC\u06D7 \u0647")
         check("rub and sajdah marks keep their spaces", "\u06DE \u0628 \u06E9".let { QuranReading.forDisplay(it)==it })
         check("no narrator replaces a mismatched text", (0..7).all {

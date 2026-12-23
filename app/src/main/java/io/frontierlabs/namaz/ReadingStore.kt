@@ -26,9 +26,10 @@ internal object ReadingStore {
         prefs.edit().putString(PREFIX + key, entry.encode()).putBoolean("libraryDirty", true).apply()
     }
 
-    /** Record a traversed range in a single preference write, preserving bookmarks and old progress. */
+    /** Mark ayahs read or not read in a single preference write, preserving bookmarks and other progress. */
     @Synchronized
-    fun markPassed(prefs: SharedPreferences, study: Boolean, ids: IntRange) {
+    fun mark(prefs: SharedPreferences, study: Boolean, ids: Iterable<Int>, read: Boolean = true) {
+        val value = if (read) 1 else 0
         val prefix = if (study) "studied." else "read."
         val editor = prefs.edit()
         var changed = false
@@ -37,8 +38,8 @@ internal object ReadingStore {
             if (id !in 1..6236) continue
             val key = prefix + id
             val previous = Backup.entry(key, prefs.getString(PREFIX + key, "").orEmpty())
-            if (previous?.value == 1) continue
-            val entry = Backup.Entry(maxOf(now, (previous?.time ?: 0L) + 1), 1)
+            if ((previous?.value ?: 0) == value) continue
+            val entry = Backup.Entry(maxOf(now, (previous?.time ?: 0L) + 1), value)
             editor.putString(PREFIX + key, entry.encode())
             changed = true
         }

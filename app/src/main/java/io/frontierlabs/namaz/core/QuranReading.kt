@@ -109,6 +109,15 @@ object QuranReading {
      */
     fun forDisplay(ayah: String) = ayah.replace(waqfSpace, "")
 
+    /** Al-Faatiha counts its Bismillah as an ayah, and At-Tawbah has none. */
+    fun hasBismillah(surah:Int) = surah in 2..114 && surah!=9
+    /** Tanzil keeps the Bismillah in front of a surah's first ayah. Split them, so each gets its own line. */
+    fun opening(surah:Int, ayah:Int, text:String):Pair<String?,String> {
+        if(ayah!=1 || !hasBismillah(surah) || !text.startsWith('\u0628')) return null to text
+        val words=text.split(' ',limit=5)
+        return if(words.size==5) words.take(4).joinToString(" ") to words[4] else null to text
+    }
+
     /** Only forward traversal counts; reopening at a saved position doesn't mark earlier verses. */
     fun passed(p: Passage, previousIndex: Int, nextIndex: Int): IntRange {
         val size = p.end - p.start + 1

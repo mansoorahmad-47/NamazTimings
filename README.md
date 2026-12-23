@@ -87,8 +87,23 @@ switched off in Settings.
 & Tafseer. Each keeps its own reading position and records the ayahs traversed
 as you scroll. Switch between Surahs and Paras, choose Read or Study, then
 open a passage. A Para includes its whole verse range, even when it crosses a
-Surah boundary. Search by name, number or reference such as 2:255. Resume
-remembers the passage mode. Previews leave both reading positions unchanged.
+Surah boundary. A banner opens each Surah inside a Para and a gold line closes
+it. Search by name, number or reference such as 2:255. Resume remembers the
+passage mode. Previews leave both reading positions unchanged.
+
+Tap an ayah that shows Read ✓ to unmark it. Reset at the top of a Surah or
+Para clears all its read marks and returns to its first ayah. Bookmarks and
+the streak stay as they are.
+
+**15-page paras.** Choose 15 pages on the Quran tab to read each Para as
+fifteen pages of running ayahs, turned from right to left like a printed Quran.
+Pages break only between ayahs and are filled evenly, so they don’t match the
+page numbers of a printed edition. The text shrinks until the whole page fits
+the screen. Tap Aa for the size chosen in Reading settings and scroll instead.
+Recite plays from the chosen ayah to the end of the Para, adds the Bismillah
+between Surahs, highlights the current ayah and turns the pages. The screen
+stays on while it plays; leaving the app or locking the phone stops it. Turning
+a page counts its ayahs as read after ten seconds on it.
 
 **Reading settings.** Open the Quran gear or Settings → Reading settings.
 Choose a language, translator, translation audio and Tafseer. Switching the
@@ -423,6 +438,7 @@ app/src/main/java/io/frontierlabs/namaz/
   core/Tracker.kt       prayer day, status, completion and streak rules
   core/Strings.kt       English and Urdu text, city, month and weekday names
   core/Alerts.kt        which notification fires when, and when to stay quiet
+  core/ParahPages.kt    divides a Para into fifteen even pages
   core/Hijri.kt         Islamic calendar conversion, month shape and occasions
   core/UpdateCheck.kt   update JSON parsing and the prompt decision
   MainActivity.kt       Compose UI: today, monthly chart, calendar, settings
@@ -436,7 +452,7 @@ app/src/main/java/io/frontierlabs/namaz/
   UpdateReceiver.kt     the daily new-version check
   SelfUpdate.kt         download and install updates in-app
   DriveBackup.kt        optional progress backup to the user's Google Drive
-tests/Test.kt           322 tests, runnable on a plain JVM
+tests/Test.kt           330 tests, runnable on a plain JVM
 ```
 
 **Releasing a new version.** Bump `versionCode` and `versionName` in

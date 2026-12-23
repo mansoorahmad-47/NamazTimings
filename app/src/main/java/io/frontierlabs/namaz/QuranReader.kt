@@ -31,7 +31,7 @@ internal fun Shelf.Star(id: Int) {
 
 @Composable
 internal fun Shelf.Script(text:String, arabic:Boolean=false, urdu:Boolean=false,
-    leading:Double=if(arabic || urdu) 2.12 else 1.55) {
+    leading:Double=if(arabic || urdu) 2.12 else 1.55, centered:Boolean=false) {
     val rtl=arabic || urdu
     val scale=if (arabic) 23+size*3 else 14+size*2
     Text(text,Modifier.fillMaxWidth(),fontFamily=when {
@@ -39,8 +39,58 @@ internal fun Shelf.Script(text:String, arabic:Boolean=false, urdu:Boolean=false,
         urdu -> urFont
         else -> Sans
     },fontSize=scale.sp,lineHeight=(scale*leading).sp,
-        textAlign=if(rtl) TextAlign.Right else TextAlign.Left,
+        textAlign=if(centered) TextAlign.Center else if(rtl) TextAlign.Right else TextAlign.Left,
         style=LocalTextStyle.current.copy(textDirection=if(rtl) TextDirection.Rtl else TextDirection.Ltr))
+}
+
+/** Opens a surah inside a Para. Fixed heights let the 15-page view measure its pages. */
+internal val BANNER=40.dp
+internal val SURAH_END=28.dp
+
+@Composable
+internal fun Shelf.SurahBanner(c:Surah) {
+    Row(Modifier.fillMaxWidth().height(BANNER).background(ACTIVE,R12).border(1.dp,GOLD_DIM,R12).padding(horizontal=12.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Text(l("${c.id}. ${c.name}",c.id.toString()),Modifier.weight(1f),fontSize=12.sp,color=MUTED,maxLines=1)
+        Text((if(lang.rtl) "سورۃ " else "سورة ")+c.ar,fontFamily=Urdu,fontSize=17.sp,fontWeight=FontWeight.Bold,color=GOLD,maxLines=1)
+        Text("${c.count} "+l("ayahs","آیات"),Modifier.weight(1f),fontSize=12.sp,color=MUTED,textAlign=TextAlign.End,maxLines=1)
+    }
+}
+
+@Composable
+internal fun Shelf.SurahEnd(c:Surah) {
+    Row(Modifier.fillMaxWidth().height(SURAH_END),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        HorizontalDivider(Modifier.weight(1f),color=GOLD_DIM)
+        Text(l("End of ${c.name}","سورۃ ${c.ar} مکمل"),fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=GOLD,maxLines=1)
+        HorizontalDivider(Modifier.weight(1f),color=GOLD_DIM)
+    }
+}
+
+/** Clears the read marks of a whole surah or Para. Bookmarks and the streak are separate records. */
+@Composable
+internal fun Shelf.ResetRead(range:IntRange, study:Boolean, title:String, compact:Boolean=false, onReset:()->Unit) {
+    val prefix=if(study) "studied." else "read."
+    val done=remember(version,range,study) { range.count { get(prefix+it)==1 } }
+    var ask by remember { mutableStateOf(false) }
+    val action=l("Reset","ری سیٹ")
+    if(done>0) {
+        if(compact) IconButton(onClick={ask=true}) { Glyph(R.drawable.ic_history,20,GREEN,"$action $title") }
+        else TextButton(onClick={ask=true}) {
+            Glyph(R.drawable.ic_history,18)
+            Text("  $action",fontSize=13.sp)
+        }
+    }
+    if(ask) AlertDialog(onDismissRequest={ask=false},
+        title={Text(l("Reset $title?","$title ری سیٹ کریں؟"))},
+        text={Text(l("$done of ${range.count()} ayahs are marked as read. All of them will show as not read, and you start again from ${db.ref(range.first)}. Bookmarks and your streak stay.",
+            "${range.count()} میں سے $done آیات پڑھی ہوئی ہیں۔ سب نشان ہٹ جائیں گے اور تلاوت ${db.ref(range.first)} سے شروع ہو گی۔ بُک مارکس اور سلسلہ برقرار رہیں گے۔"))},
+        confirmButton={TextButton(onClick={
+            ask=false
+            ReadingStore.mark(prefs,study,range,read=false)
+            onReset()
+        }) {Text(action)}},
+        dismissButton={TextButton(onClick={ask=false}) {Text(l("Cancel","منسوخ"))}})
 }
 
 @Composable
@@ -80,6 +130,8 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
     var explanations by remember(source,noteChapter?.id) { mutableStateOf<Map<Int,String>?>(null) }
     var loading by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
+    // Scrolling past an ayah again must not undo what the reader just unmarked.
+    var unmarked by rememberSaveable(passage) { mutableStateOf(intArrayOf()) }
     val first=if(preview) 0 else passage.indexOf(safeInitial)
     val state=rememberLazyListState(first)
 
@@ -105,13 +157,14 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
         } catch(e:CancellationException){ throw e } catch(_:Exception){ problem=true }
         finally {loading=false}
     }
-    fun record(ids:IntRange) {
-        ReadingStore.markPassed(prefs,study,ids)
+    fun record(ids:Iterable<Int>) {
+        ReadingStore.mark(prefs,study,ids)
         if(!study) QuranStreak.record(context,ids)
     }
     if(!preview && list.isNotEmpty()) {
         LaunchedEffect(passage,state,tr) {
             set(if(study) "studyMode" else "readingMode",if(para) 1 else 0)
+            if(!study) pageView=false
             var previous: Int? = null
             snapshotFlow {
                 val info=state.layoutInfo
@@ -124,7 +177,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                 val earlier=previous
                 if(playback==null) {
                     if(earlier!=null && position>earlier && moving) {
-                        record(QuranReading.passed(passage,earlier,position))
+                        record(QuranReading.passed(passage,earlier,position).filter { it !in unmarked })
                     }
                     if(!moving) {
                         val visible=state.layoutInfo.visibleItemsInfo.filter { it.index<list.size }
@@ -215,6 +268,14 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
             Text(if(study) translations[tr] else qari.label(lang),fontSize=12.sp,color=MUTED)
 
         }
+        if(!preview && list.isNotEmpty()) ResetRead(passage.start..passage.end,study,if(para) title else chapter.let { if(lang.rtl) it.ar else it.name }) {
+            playback=null
+            continuous=false
+            unmarked=intArrayOf()
+            selected=passage.start
+            set(cursor,selected)
+            scope.launch { state.scrollToItem(0) }
+        }
         IconButton(onClick={info=true}) { Glyph(R.drawable.ic_book,20,GREEN,l("Text source","متن کا ماخذ")) }
     }
     if(!preview && list.isNotEmpty()) {
@@ -284,6 +345,10 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
         LazyColumn(Modifier.fillMaxSize(),state=state,verticalArrangement=Arrangement.spacedBy(12.dp),
         contentPadding=PaddingValues(top=6.dp,bottom=32.dp)) {
         items(list,key={v->v.id}) { v ->
+            val surah=db.chapters[v.surah-1]
+            // The banner and ending share the ayah's item, so list positions still match ayahs.
+            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            if(para && v.ayah==1) SurahBanner(surah)
             Panel(Modifier.fillMaxWidth(),stroke=if(v.id==selected) GOLD else STROKE) {
                 Column(Modifier.fillMaxWidth().clickable(enabled=!preview,onClickLabel=l("Select ayah","آیت منتخب کریں")) {
                     if(selected!=v.id) {
@@ -298,7 +363,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                             Glyph(R.drawable.ic_check,16,GOLD,l("Selected","منتخب"))
                             Spacer(Modifier.width(6.dp))
                         }
-                        if(para) Text(db.chapters[v.surah-1].let { if(lang.rtl) it.ar else it.name }+"  ",fontSize=12.sp,color=MUTED)
+                        if(para) Text((if(lang.rtl) surah.ar else surah.name)+"  ",fontSize=12.sp,color=MUTED)
                         Text(v.ref,color=GREEN,fontWeight=FontWeight.Bold,fontFamily=Sans)
                         Text(if(para) "" else "  ·  "+l("Para ","پارہ ")+v.juz,color=MUTED,fontSize=12.sp,modifier=Modifier.weight(1f))
                         TextButton(onClick={ if(playback==v && QuranReading.isRecitation(voice)) playback=null else start(v,qari.id,false) }) {
@@ -308,17 +373,25 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                         }
                         Star(v.id)
                     }
+                    val (bismillah,ayah)=QuranReading.opening(v.surah,v.ayah,v.ar)
+                    if(bismillah!=null) Script(bismillah,arabic=true,leading=2.35,centered=true)
                     // Waqf signs stack above the harakat, so ayahs need more room than other Arabic.
-                    Script(QuranReading.forDisplay(v.ar),arabic=true,leading=2.35)
+                    Script(QuranReading.forDisplay(ayah),arabic=true,leading=2.35)
                     if(!study && selected==v.id && playback==null) {
+                        val read=get("read."+v.id)==1
                         TextButton(onClick={
-                            record(v.id..v.id)
-                            if(v.id<passage.end) {
-                                selected=v.id+1
-                                set(cursor,selected)
-                                scope.launch { state.scrollToItem(passage.indexOf(v.id+1)) }
+                            if(read) {
+                                unmarked+=v.id
+                                ReadingStore.mark(prefs,study,listOf(v.id),read=false)
+                            } else {
+                                record(v.id..v.id)
+                                if(v.id<passage.end) {
+                                    selected=v.id+1
+                                    set(cursor,selected)
+                                    scope.launch { state.scrollToItem(passage.indexOf(v.id+1)) }
+                                }
                             }
-                        }) { Text(if(get("read."+v.id)==1) l("Read ✓","پڑھ لی ✓") else l("Mark read","پڑھ لی")) }
+                        }) { Text(if(read) l("Read ✓  ·  Tap to unmark","پڑھ لی ✓  ·  نشان ہٹائیں") else l("Mark read","پڑھ لی")) }
                     }
                     if(study) {
                         HorizontalDivider(Modifier.padding(vertical=10.dp),color=FAINT)
@@ -361,6 +434,8 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                     }
                 }
             }
+            if(para && v.ayah==surah.count) SurahEnd(surah)
+            }
         }
         item {
             if(!preview) {
@@ -370,7 +445,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                     if(next!=null) Button(onClick={
                         continuous=false
                         playback=null
-                        if(state.firstVisibleItemIndex>=list.lastIndex) record(passage.end..passage.end)
+                        if(state.firstVisibleItemIndex>=list.lastIndex && passage.end !in unmarked) record(passage.end..passage.end)
                         set(cursor,next)
                         onNext(next)
                     },modifier=Modifier.fillMaxWidth(),shape=R16) {

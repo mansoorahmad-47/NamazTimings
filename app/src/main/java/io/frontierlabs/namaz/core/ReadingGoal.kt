@@ -31,7 +31,7 @@ data class ReadingGoal(
         return if(today.complete) today.copy(unlock=month(now,zone),nextGoal=value)
         else today.copy(goal=value,unlock=month(now,zone))
     }
-    fun record(ids:IntRange,now:Long,zone:ZoneId):ReadingGoal {
+    fun record(ids:Iterable<Int>,now:Long,zone:ZoneId):ReadingGoal {
         val today=current(now)
         if(goal==0 || today.complete) return today
         val add=ids.filter {it in 1..QuranReading.LAST}
