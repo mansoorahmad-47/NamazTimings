@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 17,
-  "latestVersionName": "2.4.3",
+  "latestVersionCode": 19,
+  "latestVersionName": "2.5.0",
   "minSupportedVersionCode": 0,
-  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.4.3/NamazTimings.apk",
-  "notes": "Adds Badr Al-Turki and Yasser Al-Dousary, smoother continuous recitation, and corrected Arabic names with synthetic names audio removed."
+  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.5.0/NamazTimings.apk",
+  "notes": "Adds 15-page paras that read like a printed Quran, with recitation that never pauses between ayahs. You can also unmark read ayahs, reset a surah, and see clearly where each surah ends."
 }
