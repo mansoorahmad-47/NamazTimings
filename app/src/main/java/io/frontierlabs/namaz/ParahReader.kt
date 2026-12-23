@@ -314,7 +314,7 @@ private fun Shelf.ParahPage(page:List<PageAyah>, lit:Int, reciting:Boolean, onPi
     }
     val ink=INK
     val number=GOLD
-    val glow=ACTIVE
+    val glow=GREEN.copy(alpha=.28f)
     val density=LocalDensity.current
     val measurer=rememberTextMeasurer(0)
     fun style(sp:Float,leading:Float,align:TextAlign=TextAlign.Justify)=TextStyle(color=ink,fontFamily=QuranFont,fontSize=sp.sp,

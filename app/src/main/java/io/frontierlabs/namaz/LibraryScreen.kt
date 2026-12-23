@@ -343,8 +343,11 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
                         layout=it
                     }
                 }
-                if(!paged) Box(Modifier.widthIn(max=112.dp)) {
-                    SelectionMenu(null,listOf(l("Read","تلاوت"),l("Study","مطالعہ")),if(study)1 else 0) { studying=it==1 }
+                // Pages keep the menu with one choice, so the tabs beside it don't move.
+                Box(Modifier.widthIn(max=112.dp)) {
+                    SelectionMenu(null,listOf(l("Read","تلاوت"),l("Study","مطالعہ")).take(if(paged) 1 else 2),if(study)1 else 0) {
+                        if(!paged) studying=it==1
+                    }
                 }
             }
             if(paged) Text(l("Each para as 15 pages of running ayahs, like a printed Quran. Recitation continues through the whole para.",
