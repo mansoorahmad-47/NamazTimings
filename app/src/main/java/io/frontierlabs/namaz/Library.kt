@@ -73,7 +73,6 @@ internal class Library private constructor(private val db: SQLiteDatabase, priva
     }
     val paras = rows("SELECT min(id) FROM verse GROUP BY juz ORDER BY juz") { getInt(0) }
     val counts = rows("SELECT book,count(*) FROM hadith GROUP BY book") { getString(0) to getInt(1) }.toMap()
-    val names = rows("SELECT ar,latin,meaning FROM names ORDER BY id") { Triple(getString(0),getString(1),getString(2)) }
     fun chapter(id: Int) = chapters.last { it.start <= id }
     fun ref(id: Int) = chapter(id).let { "${it.id}:${id-it.start+1}" }
     fun findVerse(s: Int, a: Int) = chapters.getOrNull(s-1)?.let { if (a in 1..it.count) it.start+a-1 else null }

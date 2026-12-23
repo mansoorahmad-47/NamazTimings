@@ -6,8 +6,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import io.frontierlabs.namaz.core.Lang
 import io.frontierlabs.namaz.core.QuranReading
 
@@ -38,8 +36,7 @@ internal fun ReciterPicker(lang:Lang, selected:QuranReading.Reciter, onSelect:(I
             "تلاوت نہیں چل سکی۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔"),color=AMBER,fontSize=13.sp)
     }
     if(preview) {
-        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { preview=false; loading=false }
-        PlayRecording(AudioRef(1,1),selected.id,onReady={loading=false}) { ok ->
+        PlayRecordings(listOf(AudioRef(1,1)),selected.id,onPause={preview=false; loading=false},onReady={loading=false}) { ok ->
             preview=false
             loading=false
             failed=!ok

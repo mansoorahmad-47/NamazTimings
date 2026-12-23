@@ -36,9 +36,15 @@ object QuranReading {
     const val DISPLAYED_URDU = 4
     const val ROWWAD_VOICE = 6
     // These IDs are shared by offline files and reading preferences. Never use list positions.
-    data class Reciter(val id:Int, val name:String, val urdu:String, val tanzilId:String? = null)
+    enum class AudioProvider(val label:String) {
+        TANZIL("Tanzil"), EVERY_AYAH("EveryAyah"), MP3_QURAN("MP3Quran")
+    }
+    data class Reciter(
+        val id:Int, val name:String, val urdu:String, val recording:String,
+        val provider:AudioProvider = AudioProvider.TANZIL
+    )
     val reciters = listOf(
-        Reciter(ALAFASY, "Mishary Alafasy", "مشاری العفاسی"),
+        Reciter(ALAFASY, "Mishary Alafasy", "مشاری العفاسی", "Alafasy_128kbps", AudioProvider.EVERY_AYAH),
         Reciter(10, "Abdul Basit Abdus Samad", "عبد الباسط عبد الصمد", "abdulbasit"),
         Reciter(11, "Abdul Basit Abdus Samad · Mujawwad", "عبد الباسط عبد الصمد · مجود", "abdulbasit-mjwd"),
         Reciter(12, "Abdur Rahman As-Sudais", "عبد الرحمن السدیس", "sudais"),
@@ -53,7 +59,9 @@ object QuranReading {
         Reciter(21, "Abu Bakr Ash-Shatri", "ابو بکر الشاطری", "shateri"),
         Reciter(22, "Abdullah Basfar", "عبداللہ بصفر", "basfar"),
         Reciter(23, "Muhammad Ayyub", "محمد ایوب", "ayyub"),
-        Reciter(24, "Muhammad Jibreel", "محمد جبریل", "jibreel")
+        Reciter(24, "Muhammad Jibreel", "محمد جبریل", "jibreel"),
+        Reciter(25, "Badr Al-Turki", "بدر الترکی", "badr-turki/r1", AudioProvider.MP3_QURAN),
+        Reciter(26, "Yasser Al-Dousary", "یاسر الدوسری", "Yasser_Ad-Dussary_128kbps", AudioProvider.EVERY_AYAH)
     )
     private val recitersById = reciters.associateBy { it.id }
     fun reciterOrDefault(id:Int) = recitersById[id] ?: recitersById.getValue(ALAFASY)
@@ -67,11 +75,17 @@ object QuranReading {
     fun audioUrl(surah:Int, ayah:Int, voice:Int):String {
         val file=audioFileName(surah,ayah,voice).substringAfter('-')
         return when(voice) {
-            ALAFASY -> "https://everyayah.com/data/Alafasy_128kbps/$file"
             SHAMSHAD -> "https://everyayah.com/data/translations/urdu_shamshad_ali_khan_46kbps/$file"
             IBRAHIM -> "https://everyayah.com/data/English/Sahih_Intnl_Ibrahim_Walk_192kbps/$file"
             ROWWAD_VOICE -> "https://d.quranenc.com/data/audio/english_rwwad/$file"
-            else -> "https://tanzil.net/res/audio/${recitersById.getValue(voice).tanzilId}/$file"
+            else -> {
+                val reciter=recitersById.getValue(voice)
+                when(reciter.provider) {
+                    AudioProvider.TANZIL -> "https://tanzil.net/res/audio/${reciter.recording}/$file"
+                    AudioProvider.EVERY_AYAH -> "https://everyayah.com/data/${reciter.recording}/$file"
+                    AudioProvider.MP3_QURAN -> "https://api.mp3quran.net/v4/recitations/${reciter.recording}/surahs/$surah/clip?ayah=$ayah"
+                }
+            }
         }
     }
     const val DISPLAYED_ENGLISH = 5

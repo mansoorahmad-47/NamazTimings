@@ -42,17 +42,28 @@ class LibraryChecks : Instrumentation() {
                 checkFinderPreview()
                 return@runCatching
             }
+            if(readerMode=="queue") {
+                check(targetContext.packageName.endsWith(".readerqa") || targetContext.packageName.endsWith(".setupqa"))
+                checkAyahPlayer(targetContext)
+                return@runCatching
+            }
             val db = Library.open(targetContext)
-            check(db.chapters.size == 114 && db.paras.size == 30 && db.names.size == 99)
+            check(db.chapters.size == 114 && db.paras.size == 30)
             check(Places.countries(targetContext,Lang.EN).size>200)
             check(Places.search(targetContext,"GB","London",Lang.EN).first().zoneName=="Europe/London")
             check(Places.search(targetContext,"PK","اسلام آباد",Lang.UR).any{it.name=="Islamabad"})
             check(Places.nearest(targetContext,25.20,55.27).first.country=="AE")
-            for(name in listOf("prophet.tsv","asma-ur.txt")) {
-                val lines=targetContext.assets.open(name).bufferedReader().readLines()
-                check(lines.size==99 && lines.all {it.isNotBlank()})
+            val allahNames = targetContext.assets.open("asma.tsv").bufferedReader(Charsets.UTF_8).use {
+                io.frontierlabs.namaz.core.NameCatalog.parse(it.readLines())
             }
-            for(i in 0 until 198) targetContext.assets.openFd("names/$i.ogg").use {check(it.length>500)}
+            val prophetNames = targetContext.assets.open("prophet.tsv").bufferedReader(Charsets.UTF_8).use {
+                io.frontierlabs.namaz.core.NameCatalog.parse(it.readLines())
+            }
+            check(allahNames.first().arabic == "الرَّحْمَٰنُ")
+            check(allahNames[38].arabic == "الْمُقِيتُ" && allahNames[66].arabic == "الْأَحَدُ")
+            check(allahNames[79].arabic == "التَّوَّابُ" && allahNames[90].arabic == "الضَّارُّ")
+            check(prophetNames.first().arabic == "مُحَمَّدٌ" && prophetNames[15].arabic == "خَاتَمُ النَّبِيِّينَ")
+            check(targetContext.assets.list("names").isNullOrEmpty())
             check(!targetContext.assets.list("")!!.contains("urdu-voice.onnx"))
             check(db.counts.size == 7 && db.counts.values.sum() == 34394)
             for (i in db.paras.indices) {
@@ -123,7 +134,7 @@ class LibraryChecks : Instrumentation() {
             val readerQa=targetContext.packageName.endsWith(".readerqa")
             if (readerMode=="audio") {
                 check(readerQa || targetContext.packageName.endsWith(".setupqa"))
-                audioSmoke(db)
+                kotlinx.coroutines.runBlocking { audioSmoke(db) }
             } else if (readerQa) {
                 readerSmoke()
             }
@@ -133,6 +144,7 @@ class LibraryChecks : Instrumentation() {
                 ?: if (readerMode=="backup") "Drive backup scheduling checks passed."
                    else if (readerMode=="finder") "Finder inline video advanced without a play gesture."
                    else if (readerMode=="audio") "Reciter playback preparation and offline audio checks passed."
+                   else if (readerMode=="queue") "Continuous recitation, cached handoff and stop checks passed."
                    else "Library, search, progress restore and daily job checks passed.") })
     }
 
@@ -205,7 +217,7 @@ class LibraryChecks : Instrumentation() {
         }
     }
     /** Real single-verse downloads in the isolated QA app only. */
-    private fun audioSmoke(db:Library) {
+    private suspend fun audioSmoke(db:Library) {
         val refs=db.audioRefs(1,1)
         check(refs==listOf(AudioRef(1,1)))
         for(voice in QuranReading.reciters.map { it.id } + listOf(QuranReading.SHAMSHAD,QuranReading.IBRAHIM)) {

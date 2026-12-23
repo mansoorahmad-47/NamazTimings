@@ -2,7 +2,6 @@ package io.frontierlabs.namaz
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -26,6 +25,7 @@ internal object LibraryMedia {
     private const val raw = "https://raw.githubusercontent.com/"
     private fun dir(context: Context) = File(context.noBackupFilesDir, "library").apply { mkdirs() }
     private fun file(context: Context, name: String) = File(dir(context), name)
+    private class ClipPending(val delayMs:Long):java.io.IOException("Ayah clip is being prepared")
 
     /** Publish only a complete download. The caller validates every identifier. */
     private fun <T> cached(context: Context, name: String, url: String, decode: (File) -> T): T {
@@ -37,7 +37,12 @@ internal object LibraryMedia {
             conn.setRequestProperty("User-Agent",AUDIO_AGENT)
             conn.connectTimeout = 12000
             conn.readTimeout = 22000
-            check(conn.responseCode == 200)
+            val code=conn.responseCode
+            if((code==202 || code==503) && conn.url.host=="api.mp3quran.net") {
+                val seconds=conn.getHeaderFieldInt("Retry-After",5)
+                if(seconds in 1..30) throw ClipPending(seconds*1000L)
+            }
+            check(code == 200)
             conn.inputStream.use { input ->
                 temp.outputStream().use { out ->
                     val buf = ByteArray(32768)
@@ -157,12 +162,7 @@ internal object LibraryMedia {
     fun isAudioSaved(context:Context, ref:AudioRef, voice:Int):Boolean =
         validAudio(file(context,audioName(ref,voice)))
 
-    fun configurePlayer(context:Context,player:MediaPlayer, source:String) {
-        if(source.startsWith("https://")) player.setDataSource(context,android.net.Uri.parse(source),mapOf("User-Agent" to AUDIO_AGENT))
-        else player.setDataSource(source)
-    }
-
-    fun audio(context:Context, ref:AudioRef, voice:Int):File {
+    suspend fun audio(context:Context, ref:AudioRef, voice:Int):File {
         val name=audioName(ref,voice)
         val dest=file(context,name)
         if(validAudio(dest)) return dest
@@ -170,8 +170,18 @@ internal object LibraryMedia {
         // Keep a reserve for the maximum temporary MP3 and the rest of the app.
         if(dir(context).usableSpace < 32L*1024*1024) throw AudioSpaceException()
         val url=QuranReading.audioUrl(ref.surah,ref.ayah,voice)
-        cached(context,name,url) {
-            require(validAudio(it))
+        // MP3Quran can generate an ayah on first request. Release the connection
+        // before waiting and let a stopped preview or paused download cancel the wait.
+        var remainingMs=30_000L
+        while(true) {
+            try {
+                cached(context,name,url) { require(validAudio(it)) }
+                break
+            } catch(e:ClipPending) {
+                if(e.delayMs>remainingMs) throw e
+                remainingMs-=e.delayMs
+                delay(e.delayMs)
+            }
         }
         check(validAudio(dest))
         return dest
@@ -187,9 +197,10 @@ internal object LibraryMedia {
 }
 
 @Composable
-internal fun PlayVerse(verse: Verse?, voice: Int, onPause: () -> Unit, onReady: () -> Unit, done: (Boolean) -> Unit) {
+internal fun PlayVerse(verse:Verse?, voice:Int, playlist:List<AudioRef>,
+                       onPause:()->Unit, onReady:()->Unit, done:(Boolean)->Unit) {
     val v = verse ?: return
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { onPause() }
+    if(!QuranReading.isRecording(voice)) LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { onPause() }
     if(voice==QuranReading.DISPLAYED_URDU) {
         SpeakUrdu(v,onReady,done)
         return
@@ -198,39 +209,24 @@ internal fun PlayVerse(verse: Verse?, voice: Int, onPause: () -> Unit, onReady: 
         SpeakTranslation(v,"en",done)
         return
     }
-    PlayRecording(AudioRef(v.surah,v.ayah),voice,onReady,done)
+    PlayRecordings(playlist,voice,onPause,onReady,done)
 }
 
 @Composable
-internal fun PlayRecording(ref:AudioRef, voice:Int, onReady:()->Unit, done:(Boolean)->Unit) {
-    val context = LocalContext.current.applicationContext
-    val latest by rememberUpdatedState(done)
-    val player = remember(ref, voice) { MediaPlayer() }
+internal fun PlayRecordings(playlist:List<AudioRef>, voice:Int, onPause:()->Unit, onReady:()->Unit, done:(Boolean)->Unit) {
+    val context=LocalContext.current.applicationContext
+    val latestDone by rememberUpdatedState(done)
+    val latestReady by rememberUpdatedState(onReady)
+    val player=remember(playlist,voice) {
+        AyahPlayer(context,voice,playlist,
+            onStarted={ _,_ -> latestReady() },
+            onFinished={ _,ok -> latestDone(ok) })
+    }
     DisposableEffect(player) {
-        onDispose {
-            player.setOnPreparedListener(null)
-            player.setOnCompletionListener(null)
-            player.setOnErrorListener(null)
-            player.release()
-        }
+        player.start()
+        onDispose { player.close() }
     }
-    LaunchedEffect(player) {
-        try {
-            val source = withContext(Dispatchers.IO) { LibraryMedia.audio(context,ref,voice).path }
-            player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            LibraryMedia.configurePlayer(context,player,source)
-            player.setOnPreparedListener { it.start(); onReady() }
-            player.setOnCompletionListener { latest(true) }
-            player.setOnErrorListener { _,_,_ ->
-                if(!source.startsWith("https://")) File(source).delete()
-                latest(false)
-                true
-            }
-            player.prepareAsync()
-        } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { latest(false) }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { player.close(); onPause() }
 }
 
 /** Speak only the exact displayed translation, never the Arabic verse.

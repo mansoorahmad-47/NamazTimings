@@ -109,10 +109,17 @@ and [QuranEnc’s Rowwad edition](https://quranenc.com/en/browse/english_rwwad/)
 Tap an ayah to select it. Recite and Translation start at the highlighted
 reference and continue through the passage. The speaker under the text plays
 one translation. The Arabic button on each card plays one recitation.
+Continuous playback of a recording loads up to two ayahs ahead within
+the current Surah or Para. It prepares the next ayah while the current one
+plays. Download the passage first if the connection is slow.
+
 Choose a Quran reciter during setup or in Reading settings. Preview plays
 Al-Fatihah 1:1 without changing reading progress. Mishary Alafasy remains
-the default, including when you skip setup. Additional recitations come
-from [Tanzil](https://tanzil.net/). Translation audio is selected separately.
+the default, including when you skip setup. Recitations come from
+[Tanzil](https://tanzil.net/), [EveryAyah](https://everyayah.com/) and
+[MP3Quran](https://www.mp3quran.net/). Badr Al-Turki’s recordings can take
+a few seconds to prepare the first time you play an ayah. Translation audio
+is selected separately.
 
 The default Urdu pair is Fateh Muhammad Jalandhry with Shamshad Ali Khan.
 For editions with no matching recorded ayah, download the optional 114 MB
@@ -130,9 +137,9 @@ distinct ayahs per 24 hours from the first recorded ayah. A missed day unlocks
 the goal early. Otherwise it unlocks after one calendar month. If the goal is
 incomplete, Android schedules reminders after 16 and 23 hours. The streak is local.
 
-**Names.** Both lists offer Urdu meanings and offline synthetic Arabic
-pronunciation. The 99 names and titles of Prophet Muhammad ﷺ are a traditional
-selection. See the sources in the app assets.
+**Names.** Both offline lists offer vocalized Arabic text and Urdu and English
+meanings. The collections are traditional selections; scholarly lists vary.
+See the sources in the app assets.
 
 **Offline downloads.** Choose Downloads in a Surah or Para, or Reading
 settings → Offline downloads for the whole Quran. Text & Tafseer saves the

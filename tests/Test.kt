@@ -966,10 +966,16 @@ fun main() {
         check("reciter recordings and offline files are distinct",
             reciters.map { QuranReading.audioFileName(2,255,it.id) }.distinct().size==reciters.size &&
             reciters.map { QuranReading.audioUrl(2,255,it.id) }.distinct().size==reciters.size)
-        check("new reciters use Tanzil at the selected ayah",
+        check("Tanzil reciters use the selected ayah",
             QuranReading.audioUrl(2,255,12)=="https://tanzil.net/res/audio/sudais/002255.mp3" &&
-            reciters.filter { it.id!=0 }.all { it.tanzilId!=null &&
-                QuranReading.audioUrl(114,6,it.id)=="https://tanzil.net/res/audio/${it.tanzilId}/114006.mp3" })
+            reciters.filter { it.provider==QuranReading.AudioProvider.TANZIL }.all {
+                QuranReading.audioUrl(114,6,it.id)=="https://tanzil.net/res/audio/${it.recording}/114006.mp3" })
+        check("Badr Al-Turki requests one ayah from MP3Quran",
+            QuranReading.reciterOrDefault(25).name=="Badr Al-Turki" &&
+            QuranReading.audioUrl(2,255,25)=="https://api.mp3quran.net/v4/recitations/badr-turki/r1/surahs/2/clip?ayah=255")
+        check("Yasser Al-Dousary uses EveryAyah with a padded reference",
+            QuranReading.reciterOrDefault(26).name=="Yasser Al-Dousary" &&
+            QuranReading.audioUrl(114,6,26)=="https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/114006.mp3")
         check("all reciters restore using stable IDs",reciters.all {
             QuranReading.reciterOrDefault(it.id)==it && Backup.entry("reciter","1000:${it.id}")?.value==it.id
         })

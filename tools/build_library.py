@@ -84,8 +84,10 @@ for row in text.splitlines():
     docs.append(fold(' '.join([ar]+texts+[extra[s,a][0]])))
     con.execute("insert into verse values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(len(docs),s,a,j,ar,*texts,vs[2].get('footnotes') or '',vs[5].get('footnotes') or '',*extra[s,a]))
 assert len(docs)==6236 and j==30
-for rec in data("99","https://api.aladhan.com/v1/asmaAlHusna")['data']:
-    con.execute('insert into names values(?,?,?,?)',(rec['number'],rec['name'],rec['transliteration'],rec['en']['meaning']))
+# Keep the legacy names table compatible; the app reads the corrected text assets directly.
+for i,line in enumerate((assets/'asma.tsv').read_text(encoding='utf8').splitlines(),1):
+    ar,latin,meaning,urdu=line.split('|')
+    con.execute('insert into names values(?,?,?,?)',(i,ar,latin,meaning))
 assert con.execute('select count(*) from names').fetchone()[0]==99
 had='https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/'
 (licenses/'hadith.txt').write_bytes(fetch('hlic',had+'LICENSE'))

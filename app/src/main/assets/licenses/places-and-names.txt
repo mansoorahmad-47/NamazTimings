@@ -15,7 +15,6 @@ References include the Quran 9:128, 21:107, 33:21, 33:40, 33:45-46, 48:29,
 Sahih al-Bukhari 3532, Sahih Muslim 2355, and conventional lists including
 https://rahehaq.net/asma-un-nabi-99-names-of-prophet-muhammad/ and
 https://islamicnaming.com/guides/99-names-of-prophet-muhammad/
-Readings are short synthetic illustrations of Arabic pronunciation.
-Generated locally with Piper ar_JO-kareem-medium, using tools/build_name_audio.py.
-https://huggingface.co/rhasspy/piper-voices/tree/main/ar/ar_JO/kareem/medium
-Training data credit https://github.com/AliMokhammad/arabicttstrain/
+Arabic spelling and vowel marks revised in asma.tsv and prophet.tsv against
+traditional forms. See Quran 59:22-24, Quran 55:27, Jami at-Tirmidhi 3507
+(the enumeration is disputed), and Sahih Muslim 2354-2355.

@@ -66,6 +66,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
     val browser=LocalContext.current
     val scope=rememberCoroutineScope()
     var playback by remember { mutableStateOf<Verse?>(null) }
+    var playlist by remember { mutableStateOf<List<AudioRef>>(emptyList()) }
     var voice by remember { mutableIntStateOf(qari.id) }
     var continuous by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
@@ -150,6 +151,12 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
             if(all) scope.launch { state.scrollToItem(passage.indexOf(v.id)) }
         }
         buffering=track==QuranReading.DISPLAYED_URDU
+        // Keep this list stable as playback advances. A user-initiated start replaces the queue.
+        playlist=when {
+            !QuranReading.isRecording(track) -> emptyList()
+            all -> list.drop(passage.indexOf(v.id)).map { AudioRef(it.surah,it.ayah) }
+            else -> listOf(AudioRef(v.surah,v.ayah))
+        }
         voice=track
         continuous=all
         playback=v
@@ -175,8 +182,10 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
             text={VoiceDownload(lang)},
             confirmButton={TextButton(onClick={pendingVoice=null}) { Text(LocalStr.current.close) }})
     }
-    PlayVerse(playback,voice,onPause={ continuous=false; playback=null },onReady={buffering=false}) { ok ->
-        val played=playback
+    val activePlaylist=playlist
+    PlayVerse(playback,voice,activePlaylist,onPause={ continuous=false; playback=null },onReady={buffering=false}) { ok ->
+        if(playlist!==activePlaylist) return@PlayVerse
+        val played=playback ?: return@PlayVerse
         playback=null
         if(!ok) {
             when {
@@ -185,7 +194,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
             }
             continuous=false
         }
-        else if(played!=null && !preview) {
+        else if(!preview) {
             val index=list.indexOfFirst { it.id==played.id }
             if(index>=0) {
                 if(!study || voice==ayahVoice) record(played.id..played.id)
@@ -246,7 +255,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
         text={Column {
             Text("Tanzil Project · Uthmani 1.1")
             TextButton(onClick={browser.visit("https://tanzil.net/")}) {Text("tanzil.net ↗")}
-            Text((if(qari.tanzilId==null) "EveryAyah" else "Tanzil")+" · "+qari.label(lang))
+            Text(qari.provider.label+" · "+qari.label(lang))
             if(study) {
                 Text(translations[tr])
                 Text(tafsirs[source].first)
