@@ -108,6 +108,11 @@ or a saved copy, it plays the ayahs you have downloaded one by one. The screen
 stays on while it plays; leaving the app or locking the phone stops it. Turning
 a page counts its ayahs as read after ten seconds on it.
 
+While a Para is open for reading, tap Normal para or 15 pages at the top to
+change between the two. The other view opens at the same ayah. A recitation
+stops there, because the two views play different recordings; tap Recite to go
+on.
+
 **Reading settings.** Open the Quran gear or Settings → Reading settings.
 Choose a language, translator, translation audio and Tafseer. Switching the
 Tafseer language recalls the translator selected for that language.

@@ -131,9 +131,15 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
     var loading by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     // Scrolling past an ayah again must not undo what the reader just unmarked.
-    var unmarked by rememberSaveable(passage) { mutableStateOf(intArrayOf()) }
+    var unmarked by rememberSaveable(passage) { mutableStateOf(unreadIn(passage)) }
     val first=if(preview) 0 else passage.indexOf(safeInitial)
     val state=rememberLazyListState(first)
+    val unread=unmarked
+    SideEffect {
+        // A list still gliding after a fling has not selected the ayah it shows yet.
+        place={ if(playback==null && state.isScrollInProgress) passage.at(state.firstVisibleItemIndex) else selected }
+        leftUnread=unread
+    }
 
     LaunchedEffect(passage,tr,retry) {
         problem=false

@@ -65,9 +65,12 @@ private data class Clip(val ref:AudioRef, val ayah:Int, val counts:Boolean)
 
 private fun arabicNumber(n:Int)=n.toString().map { '\u0660'+(it-'0') }.joinToString("")
 
-/** A Para as fifteen pages of running ayahs, turned right to left like a printed Quran. */
+/**
+ * A Para as fifteen pages of running ayahs, turned right to left like a printed Quran.
+ * [chosen] tells an ayah the reader opened from one where turning back a Para happens to arrive.
+ */
 @Composable
-internal fun Shelf.ParahReader(initial:Int, onPara:(Int)->Unit) {
+internal fun Shelf.ParahReader(initial:Int, chosen:Boolean, onPara:(Int)->Unit) {
     val passage=remember(initial) { QuranReading.passage(db.paras,initial) }
     var pages by remember { mutableStateOf<List<List<PageAyah>>>(emptyList()) }
     var failed by remember { mutableStateOf(false) }
@@ -85,16 +88,17 @@ internal fun Shelf.ParahReader(initial:Int, onPara:(Int)->Unit) {
             }
         } catch(e:CancellationException) { throw e } catch(_:Exception) { failed=true }
     }
+    if(pages.isEmpty()) SideEffect { place={initial} }
     when {
         failed -> OutlinedButton(onClick={attempt++}) { Text(l("Couldn't open this para. Retry.","پارہ نہیں کھل سکا۔ دوبارہ کوشش کریں۔")) }
         pages.isEmpty() -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        else -> ParahBook(passage,pages,initial.coerceIn(passage.start,passage.end),onPara)
+        else -> ParahBook(passage,pages,initial.coerceIn(passage.start,passage.end),chosen,onPara)
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAyah>>, initial:Int, onPara:(Int)->Unit) {
+private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAyah>>, initial:Int, chosen:Boolean, onPara:(Int)->Unit) {
     val context=LocalContext.current.applicationContext
     val scope=rememberCoroutineScope()
     val view=LocalView.current
@@ -105,11 +109,10 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
     val pager=rememberPagerState(initialPage=pageOf(initial)) { pages.size }
     val page=pager.currentPage
     // Zero means no ayah is chosen: reading and reciting start at the top of the page.
-    // Turning back from the next Para arrives at this one's last ayah, which nobody chose.
     var picked by rememberSaveable {
-        mutableIntStateOf(if(initial==passage.end || pages[pageOf(initial)].first().id==initial) 0 else initial)
+        mutableIntStateOf(if(!chosen || pages[pageOf(initial)].first().id==initial) 0 else initial)
     }
-    var unmarked by rememberSaveable { mutableStateOf(intArrayOf()) }
+    var unmarked by rememberSaveable { mutableStateOf(unreadIn(passage)) }
     // Normally the full recordings play, without a break between ayahs. Single ayahs stand in when they can't.
     val full by produceState<FullRecitation?>(null,qari.id) {
         value=withContext(Dispatchers.IO) { runCatching { Recordings.of(context,qari.id) }.getOrNull() }
@@ -125,6 +128,15 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
     fun reciting()=if(takes.isNotEmpty()) heard else queue.getOrNull(at)?.ayah
     val playing=reciting()
     val refs=remember(queue) { queue.map { it.ref } }
+    val unread=unmarked
+    SideEffect {
+        place={
+            // A reader who has turned away from the reciter's page stays where they are, as when they tap Stop.
+            val shown=pager.targetPage
+            reciting()?.takeIf { pageOf(it)==shown } ?: if(picked>0) picked else pages[shown].first().id
+        }
+        leftUnread=unread
+    }
 
     fun record(ids:List<Int>) {
         ReadingStore.mark(prefs,false,ids)

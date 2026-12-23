@@ -18,11 +18,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.frontierlabs.namaz.core.*
@@ -77,6 +79,10 @@ internal class Shelf(val db: Library, val prefs: SharedPreferences, val lang: La
     var largePages:Boolean
         get()=largePagesState
         set(value) { largePagesState=value; prefs.edit().putBoolean("quranPagesLarge",value).apply() }
+    /** Tells which ayah an open Para has reached, and the ones just unmarked in it. Its other view goes on from these. */
+    var place:()->Int={1}
+    var leftUnread=intArrayOf()
+    fun unreadIn(passage:QuranReading.Passage)=leftUnread.filter { it in passage.start..passage.end }.toIntArray()
     val urFont get() = if (get("nastaliq")==1) Nastaliq else Urdu
     fun l(en: String, ur: String) = lang.l(en,ur)
 }
@@ -171,6 +177,7 @@ internal fun LibraryScreen(prefs: SharedPreferences, lang: Lang, quran: Boolean,
     }
     val pages=rememberSaveableStateHolder()
     fun go(route: String) {
+        shelf.leftUnread=intArrayOf()
         if (route in stack) {
             while (stack.last()!=route) {
                 pages.removeState(stack.last())
@@ -183,6 +190,12 @@ internal fun LibraryScreen(prefs: SharedPreferences, lang: Lang, quran: Boolean,
             pages.removeState(stack.last())
             stack=ArrayList(stack.dropLast(1))
         }
+    }
+    /** Open [route] in place of this page, so back still leads out of the reader. */
+    fun swap(route: String) {
+        pages.removeState(stack.last())
+        pages.removeState(route)
+        stack=ArrayList(stack.dropLast(1)+route)
     }
     val route=stack.last()
     val page=route.substringBefore(':')
@@ -212,7 +225,11 @@ internal fun LibraryScreen(prefs: SharedPreferences, lang: Lang, quran: Boolean,
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min=62.dp),verticalAlignment=Alignment.CenterVertically) {
             if (stack.size>1) IconButton(onClick=::back) { Glyph(R.drawable.ic_left,20,GREEN,s.close) }
-            Heading(title,Modifier.weight(1f),if (stack.size==1) 27 else 20)
+            if(page=="readpara" || page=="pages") ViewMenu(listOf(lang.l("Normal para","عام انداز"),lang.l("15 pages","15 صفحات")),
+                if(page=="pages") 1 else 0,lang.l("Change view","انداز بدلیں"),Modifier.weight(1f)) {
+                // Leaving a view stops its recitation: the two play different recordings.
+                swap((if(it==1) "pages:" else "readpara:")+shelf.place())
+            } else Heading(title,Modifier.weight(1f),if (stack.size==1) 27 else 20)
             if (page!="search" && page!="settings") IconButton(onClick={go("search")}) {
                 Glyph(R.drawable.ic_search,21,GREEN,lang.l("Search","تلاش"))
             }
@@ -230,7 +247,8 @@ internal fun LibraryScreen(prefs: SharedPreferences, lang: Lang, quran: Boolean,
                     }
                     "pages" -> {
                         var current by rememberSaveable(route) { mutableIntStateOf(id) }
-                        key(current) { ParahReader(current) { next -> current=next } }
+                        var chosen by rememberSaveable(route) { mutableStateOf(true) }
+                        key(current) { ParahReader(current,chosen) { next -> chosen=false; current=next } }
                     }
                     "settings" -> ReadingSettings(onBackup,::go)
                     "search" -> Search(::go)
@@ -416,6 +434,22 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
 private fun passageName(s:String)=Deen.fold(s).replace(Regex("[^\\p{L}0-9]"),"")
     .replace(Regex("([aeiou])\\1"),"$1").replace("ah$".toRegex(),"a")
 
+/** Stands in for the title of an open Para: ayah by ayah, or as 15 pages. One line, so pages keep their height. */
+@Composable
+private fun ViewMenu(views:List<String>, current:Int, action:String, modifier:Modifier, select:(Int)->Unit) {
+    var expanded by remember {mutableStateOf(false)}
+    Box(modifier) {
+        Row(Modifier.minimumInteractiveComponentSize().clip(R16).background(ACTIVE)
+            .clickable(onClickLabel=action,role=Role.DropdownList) {expanded=true}.heightIn(min=40.dp).padding(start=14.dp,end=10.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Text(views[current],Modifier.weight(1f,fill=false),fontSize=17.sp,fontWeight=FontWeight.Bold,color=GREEN,
+                maxLines=1,overflow=TextOverflow.Ellipsis)
+            Glyph(R.drawable.ic_down,18,GREEN)
+        }
+        ChoiceMenu(expanded,views,current,{expanded=false}) { if(it!=current) select(it) }
+    }
+}
+
 @Composable
 internal fun SelectionMenu(label:String?, options:List<String>, current:Int, select:(Int)->Unit) {
     var expanded by remember {mutableStateOf(false)}
@@ -428,14 +462,21 @@ internal fun SelectionMenu(label:String?, options:List<String>, current:Int, sel
                 Text(options[current],Modifier.weight(1f),fontSize=15.sp,fontWeight=FontWeight.Medium)
                 Glyph(R.drawable.ic_down,18,GREEN)
             }
-            DropdownMenu(expanded=expanded,onDismissRequest={expanded=false},containerColor=CARD,shape=R16,
-                modifier=Modifier.widthIn(min=156.dp,max=340.dp).heightIn(max=390.dp)) {
-                options.forEachIndexed { i,text ->
-                    DropdownMenuItem(text={Text(text,fontSize=14.sp,color=if(current==i) GREEN else LocalContentColor.current)},
-                        leadingIcon={if(current==i) Glyph(R.drawable.ic_check,18,GREEN) else Spacer(Modifier.size(18.dp))},
-                        onClick={expanded=false;select(i)})
-                }
-            }
+            ChoiceMenu(expanded,options,current,{expanded=false},select)
+        }
+    }
+}
+
+@Composable
+private fun ChoiceMenu(expanded:Boolean, options:List<String>, current:Int, close:()->Unit, select:(Int)->Unit) {
+    DropdownMenu(expanded=expanded,onDismissRequest=close,containerColor=CARD,shape=R16,
+        modifier=Modifier.widthIn(min=156.dp,max=340.dp).heightIn(max=390.dp)) {
+        options.forEachIndexed { i,text ->
+            // A popup lays text out left to right, which would move the number in Urdu's "15 pages" to the wrong end.
+            DropdownMenuItem(text={Text(text,fontSize=14.sp,color=if(current==i) GREEN else LocalContentColor.current,
+                style=LocalTextStyle.current.copy(textDirection=TextDirection.Content))},
+                leadingIcon={if(current==i) Glyph(R.drawable.ic_check,18,GREEN) else Spacer(Modifier.size(18.dp))},
+                onClick={close();select(i)})
         }
     }
 }
