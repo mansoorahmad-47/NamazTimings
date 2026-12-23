@@ -27,6 +27,7 @@ object Backup {
         val time = encoded.substringBefore(':').toLongOrNull() ?: return null
         val value = encoded.substringAfter(':', "").toIntOrNull() ?: return null
         if (time <= 0 || time >= 32503680000000L) return null
+        if (key == "reciter") return if (QuranReading.isRecitation(value)) Entry(time, value) else null
         val range = when (key) {
             "reading", "study" -> 1..6236
             "language", "smart", "nastaliq", "readingMode", "studyMode" -> 0..1

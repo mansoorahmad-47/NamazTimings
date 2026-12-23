@@ -58,6 +58,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
     val source=tafsir
     val translationUrdu=QuranReading.urdu(source)
     val ayahVoice=translationVoice
+    val qari=reciter
     var selected by rememberSaveable(passage) { mutableIntStateOf(safeInitial) }
     var pendingVoice by remember { mutableStateOf<Pair<Verse,Boolean>?>(null) }
     var buffering by remember {mutableStateOf(false)}
@@ -65,7 +66,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
     val browser=LocalContext.current
     val scope=rememberCoroutineScope()
     var playback by remember { mutableStateOf<Verse?>(null) }
-    var voice by remember { mutableIntStateOf(0) }
+    var voice by remember { mutableIntStateOf(qari.id) }
     var continuous by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var problem by remember { mutableStateOf(false) }
@@ -201,19 +202,19 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
         Column(Modifier.weight(1f)) {
             Text(title,fontWeight=FontWeight.Bold,color=GREEN)
             if(para) Text(db.ref(passage.start)+" – "+db.ref(passage.end),fontSize=12.sp,color=MUTED)
-            if(study) Text(translations[tr],fontSize=12.sp,color=MUTED)
+            Text(if(study) translations[tr] else qari.label(lang),fontSize=12.sp,color=MUTED)
 
         }
         IconButton(onClick={info=true}) { Glyph(R.drawable.ic_book,20,GREEN,l("Text source","متن کا ماخذ")) }
     }
     if(!preview && list.isNotEmpty()) {
         val target=list[passage.indexOf(selected)]
-        val arabic=playback!=null && voice==0
-        val translating=playback!=null && voice!=0
+        val arabic=playback!=null && QuranReading.isRecitation(voice)
+        val translating=playback!=null && voice==ayahVoice
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(target.ref,color=GOLD,fontWeight=FontWeight.Bold,fontFamily=Sans)
             TextButton(modifier=Modifier.weight(1f),onClick={
-                if(arabic) {playback=null; continuous=false} else start(target,0,true)
+                if(arabic) {playback=null; continuous=false} else start(target,qari.id,true)
             },contentPadding=PaddingValues(horizontal=4.dp)) {
                 Glyph(if(arabic) R.drawable.ic_stop else R.drawable.ic_play,19)
                 Spacer(Modifier.width(4.dp))
@@ -234,7 +235,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
         if(offlineAudio) OfflineAudioDialog(passage.start,passage.end,title) { offlineAudio=false }
     }
     if(study && ayahVoice==QuranReading.DISPLAYED_URDU) {
-        val playing=playback!=null && voice!=0
+        val playing=playback!=null && voice==ayahVoice
         if(playing && buffering) LinearProgressIndicator(Modifier.fillMaxWidth())
         Text(when {
             playing && buffering -> l("Preparing Urdu translation…","اردو ترجمہ تیار ہو رہا ہے…")
@@ -245,7 +246,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
         text={Column {
             Text("Tanzil Project · Uthmani 1.1")
             TextButton(onClick={browser.visit("https://tanzil.net/")}) {Text("tanzil.net ↗")}
-            Text("EveryAyah · Mishary Alafasy")
+            Text((if(qari.tanzilId==null) "EveryAyah" else "Tanzil")+" · "+qari.label(lang))
             if(study) {
                 Text(translations[tr])
                 Text(tafsirs[source].first)
@@ -290,8 +291,8 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                         if(para) Text(db.chapters[v.surah-1].let { if(lang.rtl) it.ar else it.name }+"  ",fontSize=12.sp,color=MUTED)
                         Text(v.ref,color=GREEN,fontWeight=FontWeight.Bold,fontFamily=Sans)
                         Text(if(para) "" else "  ·  "+l("Para ","پارہ ")+v.juz,color=MUTED,fontSize=12.sp,modifier=Modifier.weight(1f))
-                        TextButton(onClick={ if(playback==v && voice==0) playback=null else start(v,0,false) }) {
-                            val reciting=playback==v && voice==0
+                        TextButton(onClick={ if(playback==v && QuranReading.isRecitation(voice)) playback=null else start(v,qari.id,false) }) {
+                            val reciting=playback==v && QuranReading.isRecitation(voice)
                             Glyph(if(reciting) R.drawable.ic_stop else R.drawable.ic_play,20,GREEN,
                                 (if(reciting) l("Stop","روکیں") else l("Recite","تلاوت"))+" "+v.ref)
                         }

@@ -29,7 +29,9 @@ are calculated on the phone and never need the internet.
 - **Library and audio.** Typed searches and related results run on the
   phone. The app keeps no search log. Optional translations download from
   GitHub or Tanzil. Tafseer and Riyad as-Salihin download from GitHub.
-  Recitation and translation audio come from EveryAyah or QuranEnc.
+  Recitation audio comes from EveryAyah or Tanzil. Recorded translations
+  come from EveryAyah or QuranEnc. A preview requests the first ayah of Al-Fatihah
+  if the selected recording is not already saved on the device.
   An optional Urdu voice download contacts Hugging Face. Synthesis runs
   locally. The Arabic name clips are already on your phone. The Quran
   streak and reminders stay local and are excluded from Google Drive sync.

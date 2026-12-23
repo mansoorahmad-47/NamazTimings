@@ -95,21 +95,22 @@ internal fun Shelf.OfflineAudioDialog(start:Int,end:Int,title:String,onDismiss:(
     val entire=start==1 && end==QuranReading.LAST
     val translationTrack=translationVoice
     val available=QuranReading.isRecording(translationTrack)
-    val tracks=if(available) listOf(0,translationTrack) else listOf(0)
-    fun label(track:Int)=if(track==0) l("Arabic recitation · Mishary Alafasy","عربی تلاوت · مشاری العفاسی")
+    val qari=reciter
+    val tracks=if(available) listOf(qari.id,translationTrack) else listOf(qari.id)
+    fun label(track:Int)=if(track==qari.id) l("Arabic recitation · ","عربی تلاوت · ")+qari.label(lang)
         else l("Translation · ","ترجمہ · ")+voiceName(track)
     fun batch(track:Int):AudioBatch {
         val range=start..end
         return AudioBatch(range.first,range.last,track,title+" · "+label(track))
     }
-    var counts by remember(start,end,translationTrack) { mutableStateOf<Map<Int,Int>>(emptyMap()) }
+    var counts by remember(start,end,tracks) { mutableStateOf<Map<Int,Int>>(emptyMap()) }
     var reload by remember { mutableIntStateOf(0) }
     var removeTrack by remember { mutableStateOf<Int?>(null) }
     var confirmBatch by remember { mutableStateOf<AudioBatch?>(null) }
     var removing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
 
-    LaunchedEffect(start,end,translationTrack,running,reload) {
+    LaunchedEffect(start,end,tracks,running,reload) {
         if(running) return@LaunchedEffect
         counts=try {
             tracks.associateWith { AudioDownloads.count(context,db,batch(it)) }

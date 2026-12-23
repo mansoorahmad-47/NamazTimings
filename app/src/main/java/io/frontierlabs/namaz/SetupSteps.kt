@@ -48,6 +48,7 @@ internal fun SetupSteps(lang:Lang,prefs:SharedPreferences,language:(Lang)->Unit,
     var cc by rememberSaveable {mutableStateOf("PK")}
     var place by rememberSaveable {mutableStateOf("")}
     var urdu by rememberSaveable {mutableStateOf(true)}
+    var reciterId by rememberSaveable {mutableIntStateOf(QuranReading.ALAFASY)}
     var ur by rememberSaveable {mutableIntStateOf(QuranReading.urduEditions.indexOf(QuranReading.JALANDHRY))}
     var en by rememberSaveable {mutableIntStateOf(0)}
     var tafsir by rememberSaveable {mutableIntStateOf(0)}
@@ -65,6 +66,7 @@ internal fun SetupSteps(lang:Lang,prefs:SharedPreferences,language:(Lang)->Unit,
         }
     }
     fun done() {
+        if(reciterId!=QuranReading.ALAFASY) ReadingStore.put(prefs,"reciter",reciterId)
         ReadingStore.put(prefs,"language",if(urdu) 1 else 0)
         ReadingStore.put(prefs,"ur",ur)
         ReadingStore.put(prefs,"en",en)
@@ -73,13 +75,15 @@ internal fun SetupSteps(lang:Lang,prefs:SharedPreferences,language:(Lang)->Unit,
         finish(city ?: Cities.default)
     }
     BackHandler(step>0){step--}
-    val titles=listOf(lang.l("Welcome","خوش آمدید"),lang.l("Prayer location","نماز کا مقام"),lang.l("Quran translation","قرآن کا ترجمہ"),lang.l("Choose Tafseer","تفسیر منتخب کریں"))
+    val titles=listOf(lang.l("Welcome","خوش آمدید"),lang.l("Prayer location","نماز کا مقام"),
+        lang.l("Quran recitation","قرآن کی تلاوت"),lang.l("Quran translation","قرآن کا ترجمہ"),
+        lang.l("Choose Tafseer","تفسیر منتخب کریں"))
     Column(Modifier.fillMaxSize().background(PAPER).safeDrawingPadding().padding(22.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Text("${step+1} / 4",Modifier.weight(1f),color=GREEN)
+            Text("${step+1} / ${titles.size}",Modifier.weight(1f),color=GREEN)
             TextButton(onClick=::done,enabled=city!=null || cc=="PK") {Text(lang.l("Skip setup","ابھی چھوڑیں"))}
         }
-        LinearProgressIndicator(progress={(step+1)/4f},modifier=Modifier.fillMaxWidth())
+        LinearProgressIndicator(progress={(step+1).toFloat()/titles.size},modifier=Modifier.fillMaxWidth())
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=24.dp),
             verticalArrangement=Arrangement.spacedBy(18.dp)) {
             BrandIcon(64.dp)
@@ -96,6 +100,11 @@ internal fun SetupSteps(lang:Lang,prefs:SharedPreferences,language:(Lang)->Unit,
                     Text(lang.l("Prayer times and reminders follow this city’s local time.","نماز کے اوقات اور یاد دہانیاں اسی شہر کے مقامی وقت کے مطابق ہوں گی۔"),color=MUTED)
                 }
                 2 -> {
+                    ReciterPicker(lang,QuranReading.reciterOrDefault(reciterId)) {reciterId=it}
+                    Text(lang.l("You can change the reciter later in Reading settings.",
+                        "آپ بعد میں مطالعے کی ترتیبات میں قاری بدل سکتے ہیں۔"),color=MUTED)
+                }
+                3 -> {
                     ChoiceRow(listOf("English","اردو"),if(urdu) 1 else 0) {
                         urdu=it==1
                         tafsir=if(urdu) 0 else 5
@@ -122,8 +131,8 @@ internal fun SetupSteps(lang:Lang,prefs:SharedPreferences,language:(Lang)->Unit,
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             if(step>0) OutlinedButton(onClick={step--}) {Text(lang.l("Back","واپس"))}
-            Button(modifier=Modifier.weight(1f),enabled=step!=1 || city!=null,onClick={if(step<3) step++ else done()}) {
-                Text(if(step==3) lang.l("Finish","مکمل کریں") else lang.l("Next","آگے"),fontWeight=FontWeight.Bold)
+            Button(modifier=Modifier.weight(1f),enabled=step!=1 || city!=null,onClick={if(step<titles.lastIndex) step++ else done()}) {
+                Text(if(step==titles.lastIndex) lang.l("Finish","مکمل کریں") else lang.l("Next","آگے"),fontWeight=FontWeight.Bold)
             }
         }
     }

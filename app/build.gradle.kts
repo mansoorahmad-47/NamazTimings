@@ -17,8 +17,8 @@ android {
         minSdk = 26          // java.time needs 26; also covers ~all live phones
         targetSdk = 36
         testInstrumentationRunner = "io.frontierlabs.namaz.LibraryChecks"
-        versionCode = 15
-        versionName = "2.4.1"
+        versionCode = 16
+        versionName = "2.4.2"
     }
 
     signingConfigs {

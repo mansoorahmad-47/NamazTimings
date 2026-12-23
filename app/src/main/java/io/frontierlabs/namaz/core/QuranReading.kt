@@ -29,16 +29,50 @@ object QuranReading {
         else englishEditions.getOrElse(english) { 4 }
     // IDs 0/1/2 are existing Arabic, Shamshad and Ibrahim recordings.
     // Do not renumber them: the downloaded file cache uses these IDs.
+    const val ALAFASY = 0
     const val SHAMSHAD = 1
     const val IBRAHIM = 2
     // Voice ID 3 is retired; do not reuse its cache filenames.
     const val DISPLAYED_URDU = 4
     const val ROWWAD_VOICE = 6
+    // These IDs are shared by offline files and reading preferences. Never use list positions.
+    data class Reciter(val id:Int, val name:String, val urdu:String, val tanzilId:String? = null)
+    val reciters = listOf(
+        Reciter(ALAFASY, "Mishary Alafasy", "مشاری العفاسی"),
+        Reciter(10, "Abdul Basit Abdus Samad", "عبد الباسط عبد الصمد", "abdulbasit"),
+        Reciter(11, "Abdul Basit Abdus Samad · Mujawwad", "عبد الباسط عبد الصمد · مجود", "abdulbasit-mjwd"),
+        Reciter(12, "Abdur Rahman As-Sudais", "عبد الرحمن السدیس", "sudais"),
+        Reciter(13, "Saud Ash-Shuraim", "سعود الشریم", "shuraim"),
+        Reciter(14, "Maher Al-Muaiqly", "ماہر المعیقلی", "muaiqly"),
+        Reciter(15, "Mahmoud Khalil Al-Husary", "محمود خلیل الحصری", "husary"),
+        Reciter(16, "Muhammad Siddiq Al-Minshawi", "محمد صدیق المنشاوی", "minshawi"),
+        Reciter(17, "Muhammad Siddiq Al-Minshawi · Mujawwad", "محمد صدیق المنشاوی · مجود", "minshawi-mjwd"),
+        Reciter(18, "Saad Al-Ghamdi", "سعد الغامدی", "ghamadi"),
+        Reciter(19, "Abdullah Al-Juhany", "عبداللہ الجہنی", "juhany"),
+        Reciter(20, "Ali Al-Hudhaify", "علی الحذیفی", "hudhaify"),
+        Reciter(21, "Abu Bakr Ash-Shatri", "ابو بکر الشاطری", "shateri"),
+        Reciter(22, "Abdullah Basfar", "عبداللہ بصفر", "basfar"),
+        Reciter(23, "Muhammad Ayyub", "محمد ایوب", "ayyub"),
+        Reciter(24, "Muhammad Jibreel", "محمد جبریل", "jibreel")
+    )
+    private val recitersById = reciters.associateBy { it.id }
+    fun reciterOrDefault(id:Int) = recitersById[id] ?: recitersById.getValue(ALAFASY)
+    fun isRecitation(voice:Int) = voice in recitersById
     fun isRecording(voice:Int) = downloadableVoice(voice)
-    fun downloadableVoice(voice:Int) = voice in 0..IBRAHIM || voice==ROWWAD_VOICE
+    fun downloadableVoice(voice:Int) = isRecitation(voice) || voice==SHAMSHAD || voice==IBRAHIM || voice==ROWWAD_VOICE
     fun audioFileName(surah:Int, ayah:Int, voice:Int):String {
         require(surah in 1..114 && ayah in 1..286 && downloadableVoice(voice))
         return voice.toString()+"-"+surah.toString().padStart(3,'0')+ayah.toString().padStart(3,'0')+".mp3"
+    }
+    fun audioUrl(surah:Int, ayah:Int, voice:Int):String {
+        val file=audioFileName(surah,ayah,voice).substringAfter('-')
+        return when(voice) {
+            ALAFASY -> "https://everyayah.com/data/Alafasy_128kbps/$file"
+            SHAMSHAD -> "https://everyayah.com/data/translations/urdu_shamshad_ali_khan_46kbps/$file"
+            IBRAHIM -> "https://everyayah.com/data/English/Sahih_Intnl_Ibrahim_Walk_192kbps/$file"
+            ROWWAD_VOICE -> "https://d.quranenc.com/data/audio/english_rwwad/$file"
+            else -> "https://tanzil.net/res/audio/${recitersById.getValue(voice).tanzilId}/$file"
+        }
     }
     const val DISPLAYED_ENGLISH = 5
 

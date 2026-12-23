@@ -148,8 +148,6 @@ internal object LibraryMedia {
     }
     fun hasRiyad(context: Context) = file(context,"riyad.json").isFile
 
-    val recordings = listOf("Alafasy_128kbps","translations/urdu_shamshad_ali_khan_46kbps",
-        "English/Sahih_Intnl_Ibrahim_Walk_192kbps")
     class AudioSpaceException: java.io.IOException("Not enough storage for audio")
     private fun validAudio(f:File):Boolean = runCatching {
         f.isFile && f.length()>512 && f.inputStream().use { it.read() in listOf(73,255) }
@@ -158,9 +156,6 @@ internal object LibraryMedia {
     private fun audioName(ref:AudioRef,voice:Int) = QuranReading.audioFileName(ref.surah,ref.ayah,voice)
     fun isAudioSaved(context:Context, ref:AudioRef, voice:Int):Boolean =
         validAudio(file(context,audioName(ref,voice)))
-
-    fun playbackSource(context:Context, v:Verse, voice:Int) =
-        audio(context,AudioRef(v.surah,v.ayah),voice).path
 
     fun configurePlayer(context:Context,player:MediaPlayer, source:String) {
         if(source.startsWith("https://")) player.setDataSource(context,android.net.Uri.parse(source),mapOf("User-Agent" to AUDIO_AGENT))
@@ -174,9 +169,7 @@ internal object LibraryMedia {
         if(dest.isFile) dest.delete()
         // Keep a reserve for the maximum temporary MP3 and the rest of the app.
         if(dir(context).usableSpace < 32L*1024*1024) throw AudioSpaceException()
-        val id=name.substringAfter('-')
-        val url=if(voice==QuranReading.ROWWAD_VOICE) "https://d.quranenc.com/data/audio/english_rwwad/$id"
-            else "https://everyayah.com/data/${recordings[voice]}/$id"
+        val url=QuranReading.audioUrl(ref.surah,ref.ayah,voice)
         cached(context,name,url) {
             require(validAudio(it))
         }
@@ -195,8 +188,6 @@ internal object LibraryMedia {
 
 @Composable
 internal fun PlayVerse(verse: Verse?, voice: Int, onPause: () -> Unit, onReady: () -> Unit, done: (Boolean) -> Unit) {
-    val context = LocalContext.current.applicationContext
-    val latest by rememberUpdatedState(done)
     val v = verse ?: return
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { onPause() }
     if(voice==QuranReading.DISPLAYED_URDU) {
@@ -207,7 +198,14 @@ internal fun PlayVerse(verse: Verse?, voice: Int, onPause: () -> Unit, onReady: 
         SpeakTranslation(v,"en",done)
         return
     }
-    val player = remember(v.id, voice) { MediaPlayer() }
+    PlayRecording(AudioRef(v.surah,v.ayah),voice,onReady,done)
+}
+
+@Composable
+internal fun PlayRecording(ref:AudioRef, voice:Int, onReady:()->Unit, done:(Boolean)->Unit) {
+    val context = LocalContext.current.applicationContext
+    val latest by rememberUpdatedState(done)
+    val player = remember(ref, voice) { MediaPlayer() }
     DisposableEffect(player) {
         onDispose {
             player.setOnPreparedListener(null)
@@ -218,7 +216,7 @@ internal fun PlayVerse(verse: Verse?, voice: Int, onPause: () -> Unit, onReady: 
     }
     LaunchedEffect(player) {
         try {
-            val source = withContext(Dispatchers.IO) { LibraryMedia.playbackSource(context,v,voice) }
+            val source = withContext(Dispatchers.IO) { LibraryMedia.audio(context,ref,voice).path }
             player.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             LibraryMedia.configurePlayer(context,player,source)

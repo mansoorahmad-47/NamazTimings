@@ -109,6 +109,11 @@ and [QuranEnc’s Rowwad edition](https://quranenc.com/en/browse/english_rwwad/)
 Tap an ayah to select it. Recite and Translation start at the highlighted
 reference and continue through the passage. The speaker under the text plays
 one translation. The Arabic button on each card plays one recitation.
+Choose a Quran reciter during setup or in Reading settings. Preview plays
+Al-Fatihah 1:1 without changing reading progress. Mishary Alafasy remains
+the default, including when you skip setup. Additional recitations come
+from [Tanzil](https://tanzil.net/). Translation audio is selected separately.
+
 The default Urdu pair is Fateh Muhammad Jalandhry with Shamshad Ali Khan.
 For editions with no matching recorded ayah, download the optional 114 MB
 Urdu voice from Reading settings or the first time you tap play.
@@ -132,8 +137,9 @@ selection. See the sources in the app assets.
 **Offline downloads.** Choose Downloads in a Surah or Para, or Reading
 settings → Offline downloads for the whole Quran. Text & Tafseer saves the
 selected translation and commentary. Seven commentaries are available by
-surah. Sirat ul Jinan opens the publisher’s page. Audio offers Mishary Alafasy
-and matching recorded translations. Keep the app running during a download.
+surah. Sirat ul Jinan opens the publisher’s page. Audio offers the selected
+reciter and matching recorded translations. Each reciter has separate downloads.
+Choose that reciter again to use or remove their files. Keep the app running during a download.
 You can pause, resume missing files or remove saved audio. Downloaded files
 stay on the phone. A full audio download can take several GB.
 

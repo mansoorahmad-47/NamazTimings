@@ -120,14 +120,19 @@ class LibraryChecks : Instrumentation() {
                 android.content.pm.PackageManager.PERMISSION_GRANTED)
             check(job.isPersisted && job.isPeriodic && job.intervalMillis == 86_400_000L)
             check(job.networkType == JobInfo.NETWORK_TYPE_ANY)
-            if (targetContext.packageName.endsWith(".readerqa")) {
-                if(readerMode=="audio") audioSmoke(db) else readerSmoke()
+            val readerQa=targetContext.packageName.endsWith(".readerqa")
+            if (readerMode=="audio") {
+                check(readerQa || targetContext.packageName.endsWith(".setupqa"))
+                audioSmoke(db)
+            } else if (readerQa) {
+                readerSmoke()
             }
         }
         finish(if (result.isSuccess) Activity.RESULT_OK else Activity.RESULT_CANCELED,
             Bundle().apply { putString("stream", result.exceptionOrNull()?.stackTraceToString()
                 ?: if (readerMode=="backup") "Drive backup scheduling checks passed."
                    else if (readerMode=="finder") "Finder inline video advanced without a play gesture."
+                   else if (readerMode=="audio") "Reciter playback preparation and offline audio checks passed."
                    else "Library, search, progress restore and daily job checks passed.") })
     }
 
@@ -203,7 +208,7 @@ class LibraryChecks : Instrumentation() {
     private fun audioSmoke(db:Library) {
         val refs=db.audioRefs(1,1)
         check(refs==listOf(AudioRef(1,1)))
-        for(voice in listOf(0,QuranReading.SHAMSHAD,QuranReading.IBRAHIM)) {
+        for(voice in QuranReading.reciters.map { it.id } + listOf(QuranReading.SHAMSHAD,QuranReading.IBRAHIM)) {
             val batch=AudioBatch(1,1,voice,"QA audio")
             LibraryMedia.removeAudio(targetContext,refs,voice)
             check(!LibraryMedia.isAudioSaved(targetContext,refs.single(),voice))
@@ -217,6 +222,12 @@ class LibraryChecks : Instrumentation() {
             }
             check(LibraryMedia.isAudioSaved(targetContext,refs.single(),voice))
             val first=LibraryMedia.audio(targetContext,refs.single(),voice)
+            val player=android.media.MediaPlayer()
+            try {
+                player.setDataSource(first.path)
+                player.prepare()
+                check(player.duration>0) { "Invalid audio for voice $voice" }
+            } finally { player.release() }
             val modified=first.lastModified()
             check(LibraryMedia.audio(targetContext,refs.single(),voice)==first && first.lastModified()==modified)
             // Resuming the same batch skips the already saved recording.

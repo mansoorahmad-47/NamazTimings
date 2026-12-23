@@ -54,6 +54,7 @@ internal class Shelf(val db: Library, val prefs: SharedPreferences, val lang: La
     }
     val voiceKey get() = if(ur) "deviceUr" else "deviceEn"
     val translationVoice get() = QuranReading.translationVoice(edition,get(voiceKey)==1)
+    val reciter get() = QuranReading.reciterOrDefault(get("reciter",QuranReading.ALAFASY))
     fun selectEdition(index:Int) {
         set(if(ur) "ur" else "en",index)
         set(voiceKey,0)
@@ -418,6 +419,7 @@ private fun Shelf.ReadingSettings(backup:()->Unit, go:(String)->Unit) {
     val labels=LocalStr.current
     var offlineAudio by remember { mutableStateOf(false) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom=40.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        ReciterPicker(lang,reciter) {set("reciter",it)}
         Text(l("Translation language","ترجمے کی زبان"),fontWeight=FontWeight.Bold)
         ChoiceRow(listOf("English","اردو"),if(ur) 1 else 0) { selectLanguage(it==1) }
         val editions=if(ur) QuranReading.urduEditions else QuranReading.englishEditions
@@ -489,6 +491,7 @@ private fun Shelf.Sources() {
             "GeoNames · Places and time zones · CC BY 4.0" to "https://www.geonames.org/export/",
             "Arabic name audio · Piper Kareem" to "https://huggingface.co/rhasspy/piper-voices/tree/main/ar/ar_JO/kareem/medium",
             "Optional Urdu speech · Meta MMS · CC BY-NC 4.0" to "https://huggingface.co/codebucketsolutions/bolo-mms-tts-urdu",
+            "Recitations · Tanzil" to "https://tanzil.net/",
             "Recitations · EveryAyah" to "https://everyayah.com/",
             "Names of Muhammad ﷺ · Sahih al-Bukhari 3532" to "https://sunnah.com/bukhari:3532",
             "Traditional titles of Muhammad ﷺ" to "https://rahehaq.net/asma-un-nabi-99-names-of-prophet-muhammad/",

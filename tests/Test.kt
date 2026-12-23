@@ -959,6 +959,23 @@ fun main() {
         check("recorded tracks keep distinct stable file names",
             QuranReading.audioFileName(2,141,0)=="0-002141.mp3" &&
             QuranReading.audioFileName(2,141,2)=="2-002141.mp3")
+        val reciters=QuranReading.reciters
+        check("Alafasy stays the default for new and unknown preferences",
+            listOf(0,-1,999,QuranReading.SHAMSHAD).all { QuranReading.reciterOrDefault(it).id==0 } &&
+            QuranReading.audioUrl(2,255,0)=="https://everyayah.com/data/Alafasy_128kbps/002255.mp3")
+        check("reciter recordings and offline files are distinct",
+            reciters.map { QuranReading.audioFileName(2,255,it.id) }.distinct().size==reciters.size &&
+            reciters.map { QuranReading.audioUrl(2,255,it.id) }.distinct().size==reciters.size)
+        check("new reciters use Tanzil at the selected ayah",
+            QuranReading.audioUrl(2,255,12)=="https://tanzil.net/res/audio/sudais/002255.mp3" &&
+            reciters.filter { it.id!=0 }.all { it.tanzilId!=null &&
+                QuranReading.audioUrl(114,6,it.id)=="https://tanzil.net/res/audio/${it.tanzilId}/114006.mp3" })
+        check("all reciters restore using stable IDs",reciters.all {
+            QuranReading.reciterOrDefault(it.id)==it && Backup.entry("reciter","1000:${it.id}")?.value==it.id
+        })
+        check("translation and retired voices cannot be selected as reciters",(1..9).all {
+            !QuranReading.isRecitation(it) && Backup.entry("reciter","1000:$it")==null
+        })
         check("no synthesized voice MP3 or invalid ayah is requested",
             runCatching{QuranReading.audioFileName(1,1,4)}.isFailure &&
             runCatching{QuranReading.audioFileName(0,1,0)}.isFailure)
