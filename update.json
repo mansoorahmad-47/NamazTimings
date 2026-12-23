@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 16,
-  "latestVersionName": "2.4.2",
+  "latestVersionCode": 17,
+  "latestVersionName": "2.4.3",
   "minSupportedVersionCode": 0,
-  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.4.2/NamazTimings.apk",
-  "notes": "Choose from 14 Quran reciters during setup or in Reading settings. Preview voices and download your choice for offline listening. Mishary Alafasy stays selected by default."
+  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.4.3/NamazTimings.apk",
+  "notes": "Adds Badr Al-Turki and Yasser Al-Dousary, smoother continuous recitation, and corrected Arabic names with synthetic names audio removed."
 }
