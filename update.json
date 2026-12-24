@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 20,
-  "latestVersionName": "2.5.1",
+  "latestVersionCode": 21,
+  "latestVersionName": "2.6.0",
   "minSupportedVersionCode": 0,
-  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.5.1/NamazTimings.apk",
-  "notes": "Switch an open para between the normal view and 15 pages from the top of the screen. Also new since 2.4.3: 15-page paras like a printed Quran, recitation without breaks between ayahs, unmarking read ayahs and clear surah endings."
+  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.6.0/NamazTimings.apk",
+  "notes": "The Quran now opens in the IndoPak script, as printed in Pakistan and India. To go back to Madinah, open Reading settings, then Quran script. Also repairs 109 hadiths that had lost letters or stray characters."
 }
