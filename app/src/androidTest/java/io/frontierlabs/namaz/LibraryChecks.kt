@@ -155,6 +155,10 @@ class LibraryChecks : Instrumentation() {
             val prefs = targetContext.getSharedPreferences(name, Context.MODE_PRIVATE)
             try {
                 prefs.edit().clear().commit()
+                val fresh=Shelf(db,prefs,Lang.EN)
+                check(fresh.indoPak) { "The Quran opens in the IndoPak script unless the reader chose Madinah" }
+                fresh.indoPak=false
+                check(!Shelf(db,prefs,Lang.EN).indoPak)
                 val days = mapOf("2026-12-22" to setOf("Fajr"))
                 check(ProgressFile.decode(Backup.serialize(days)) == ProgressFile(days))
                 for ((key,value) in mapOf("reading" to 5, "study" to 101, "read.4" to 1,

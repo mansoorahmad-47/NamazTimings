@@ -118,7 +118,7 @@ Choose a language, translator, translation audio and Tafseer. Switching the
 Tafseer language recalls the translator selected for that language.
 
 **Quran script.** Reading settings also offers two scripts for the Arabic:
-Madinah, the default, and IndoPak, as printed in Pakistan and India. IndoPak
+IndoPak, the default, as printed in Pakistan and India, and Madinah. IndoPak
 ayahs keep their own pause signs and mark each ruku and sajdah on the ayah
 number. Recitation, bookmarks, progress and the fifteen pages work the same in
 both. The choice stays on this phone and isn’t part of the backup.

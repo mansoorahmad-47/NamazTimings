@@ -74,7 +74,7 @@ internal class Shelf(val db: Library, val prefs: SharedPreferences, val lang: La
     // Kept on this phone only: older versions refuse a Drive backup with a record they don't know.
     private var pageViewState by mutableStateOf(prefs.getBoolean("quranPages",false))
     private var largePagesState by mutableStateOf(prefs.getBoolean("quranPagesLarge",false))
-    private var indoPakState by mutableStateOf(prefs.getBoolean("quranIndoPak",false))
+    private var indoPakState by mutableStateOf(prefs.getBoolean("quranIndoPak",true))
     /** Whether the Quran is written in the IndoPak script instead of the Madinah one. */
     var indoPak:Boolean
         get()=indoPakState
