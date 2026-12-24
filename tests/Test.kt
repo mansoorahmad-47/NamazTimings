@@ -991,6 +991,8 @@ fun main() {
         check("Abdul Basit's incomplete Al-Baqara is replaced", recordings.getValue(10)!!.takes(7,8).map { it.url.substringAfterLast("//").substringBefore('/') }==
             listOf("download.quranicaudio.com","cdn.mp3quran.net"))
         check("consecutive waqf signs join the same word", QuranReading.forDisplay("\u0627 \u06DC \u06D7 \u0647")=="\u0627\u06DC\u06D7 \u0647")
+        check("hamza after dagger alef is drawn as a letter", QuranReading.forDisplay("\u0631\u064E\u0670\u0654\u0652\u062A")=="\u0631\u064E\u0670\u0621\u0652\u062A")
+        check("other hamzas stay on their letters", "\u0644\u0652\u0640\u064E\u0654\u0627 \u0640\u0670\u0653\u0650\u0654".let { QuranReading.forDisplay(it)==it })
         check("rub and sajdah marks keep their spaces", "\u06DE \u0628 \u06E9".let { QuranReading.forDisplay(it)==it })
         check("no narrator replaces a mismatched text", (0..7).all {
             !QuranReading.downloadableVoice(QuranReading.translationVoice(it))

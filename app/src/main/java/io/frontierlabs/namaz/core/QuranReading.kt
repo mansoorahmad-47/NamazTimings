@@ -105,9 +105,11 @@ object QuranReading {
     /**
      * Tanzil puts a space before each waqf sign. Joined to its word instead, the sign sits
      * above the end of the last letter and can't wrap onto the next line by itself.
+     * In 2:72 a hamza follows a dagger alef. Stored as a mark, it would be drawn on top of that alef.
+     * The King Fahd Complex writes it as a letter of its own, as in the printed Madinah mushaf.
      * For drawing only: Tanzil's terms require the stored text to stay verbatim.
      */
-    fun forDisplay(ayah: String) = ayah.replace(waqfSpace, "")
+    fun forDisplay(ayah: String) = ayah.replace(waqfSpace, "").replace("\u0670\u0654", "\u0670\u0621")
 
     /** Al-Faatiha counts its Bismillah as an ayah, and At-Tawbah has none. */
     fun hasBismillah(surah:Int) = surah in 2..114 && surah!=9

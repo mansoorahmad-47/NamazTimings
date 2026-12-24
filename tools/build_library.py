@@ -81,6 +81,8 @@ for row in text.splitlines():
     vs=[t[s-1]['verses'][a-1] for t in tr]
     assert all(t[s-1]['id']==s for t in tr) and all(v['id']==a and v['translation'].strip() for v in vs)
     texts=[v['translation'] for v in vs]
+    # This source drops the first of the letters that open 12 surahs: "L. M" for "A. L. M".
+    if texts[4].startswith('L. '): texts[4]='A. '+texts[4]
     docs.append(fold(' '.join([ar]+texts+[extra[s,a][0]])))
     con.execute("insert into verse values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(len(docs),s,a,j,ar,*texts,vs[2].get('footnotes') or '',vs[5].get('footnotes') or '',*extra[s,a]))
 assert len(docs)==6236 and j==30

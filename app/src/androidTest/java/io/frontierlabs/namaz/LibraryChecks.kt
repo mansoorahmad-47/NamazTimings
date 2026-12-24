@@ -23,6 +23,7 @@ import io.frontierlabs.namaz.core.Backup
 import io.frontierlabs.namaz.core.Deen
 import io.frontierlabs.namaz.core.ParahPages
 import io.frontierlabs.namaz.core.QuranReading
+import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -88,6 +89,14 @@ class LibraryChecks : Instrumentation() {
                 ayah.isNotBlank() && (bismillah!=null)==QuranReading.hasBismillah(c.id)
             })
             check(db.verses(1,db.paras[1]-1,0).map { it.surah }.distinct().size>1)
+            // SHA-256 of every "surah|ayah|text" line in Tanzil's Uthmani 1.1 download. Its text may never be changed.
+            val quran=MessageDigest.getInstance("SHA-256")
+            for (chapter in db.chapters) db.verses(chapter,0).forEach { quran.update("${it.surah}|${it.ayah}|${it.ar}\n".toByteArray()) }
+            check(quran.digest().joinToString("") { "%02x".format(it) }=="9cf746b2c7501b4497d5db95589b99feab1e641a04bf1856c55a74cba39ecbf3")
+            val hamza=db.findVerse(2,72)!!
+            check("\u0631\u064E\u0670\u0621\u0652" in QuranReading.forDisplay(db.verses(hamza,hamza,0).single().ar))
+            check(db.verses(1,QuranReading.LAST,5).none { it.translation.startsWith("L. ") })
+            check(db.hit(db.findVerse(2,1)!!,5)?.text=="A. L. M" && db.hit(db.findVerse(13,1)!!,5)!!.text.startsWith("A. L. M. R. "))
             for (edition in listOf(0, 1, 2, 4, 5, 6, QuranReading.JALANDHRY)) {
                 var count = 0
                 for (chapter in db.chapters) {

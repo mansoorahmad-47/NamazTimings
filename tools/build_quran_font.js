@@ -14,6 +14,9 @@
  * A sign attaches only when it directly follows its word, without the space that Tanzil
  * puts there. See QuranReading.forDisplay.
  *
+ * U+06DC is also written inside two words, over the sad that is read as seen: وَيَبْصُۜطُ (2:245)
+ * and بَصْۜطَةً (7:69). There it belongs to the sad and must stay where upstream puts it.
+ *
  * All distances are font units (1000 = the text size).
  */
 const fs = require('fs'), crypto = require('crypto');
@@ -34,10 +37,12 @@ const SMALL_MEEM_SIDE = 200; // how far small meem stands to the left of its tan
 const SIGN_LOOKUP = 19;   // holds the signs' own anchors, but only for tatweel
 const HARAKA_LOOKUP = 22; // where harakat attach to letters
 const STACK_LOOKUP = 30;  // mark on mark, above the letter
+const SEEN_LOOKUP = 26;   // where small seen attaches to a sad inside a word
 const DAGGER_LOOKUP = 25; // where dagger alef attaches to alef maksura
 const SMALL_WAW_FORMS = [110, 1276], SMALL_YEH = 111;
 const MADDAH_ALEFS = [26, 432, 770, 1020, 1030, 1122]; // alone and joined to other letters
 const MADDAHS = [70, 109], DAGGER_ALEF = 89, TANWEEN = [62, 63], SMALL_MEEM = 107;
+const MEDIAL_SAD = 512, SMALL_SEEN = 0x6dc, DAMMA = 0x64f, SUKUN = 0x652;
 
 const [source, target] = process.argv.slice(2);
 if (!source || !target) throw new Error('Usage: node tools/build_quran_font.js <upstream.ttf> <output.ttf>');
@@ -111,6 +116,7 @@ function lookup(index) {
     markArray: sub + u16(sub + 8), baseArray: sub + u16(sub + 10) };
 }
 const signLookup = lookup(SIGN_LOOKUP), harakaLookup = lookup(HARAKA_LOOKUP), stackLookup = lookup(STACK_LOOKUP);
+const seenLookup = lookup(SEEN_LOOKUP);
 
 const signs = range(7).map(i => glyphFor(0x6d6 + i)).sort((a, b) => a - b).map(glyph => {
   const o = signLookup.markArray, a = anchor(o + u16(o + 4 + 4 * signLookup.marks.indexOf(glyph)));
@@ -127,7 +133,7 @@ const letters = harakaLookup.bases.map((glyph, i) => {
   if (smallWaw) return { glyph, x: a.x, y: SMALL_WAW_Y, shift };
   const raise = box.top >= TALL_TOP ? TALL_RAISE : 0;
   return { glyph, x: a.x, y: Math.max(a.y + GAP, LOWEST) + raise, shift };
-}).filter(l => !signLookup.bases.includes(l.glyph))
+}).filter(l => !signLookup.bases.includes(l.glyph) && l.glyph !== MEDIAL_SAD)
   // The font draws alef with maddah as one shape, which takes no harakat but does take signs.
   .concat(MADDAH_ALEFS.map(glyph => ({ glyph, x: END, y: bounds(glyph).top + MARK_GAP, shift: 0 })))
   .sort((a, b) => a.glyph - b.glyph);
@@ -173,6 +179,14 @@ function signAbove(mark, l) {
 function corrections() {
   const onSmall = signAbove(MADDAHS[0], harakaLookup), onDagger = signAbove(DAGGER_ALEF, lookup(DAGGER_LOOKUP));
   const letter = glyph => letters.find(l => l.glyph === glyph), rules = [], groups = {};
+  // Small seen over a sad follows its haraka like any sign, so return it to its place on the sad.
+  const seen = signs.find(s => s.glyph === glyphFor(SMALL_SEEN)), m = seenLookup.markArray, b = seenLookup.baseArray;
+  const own = anchor(m + u16(m + 4 + 4 * seenLookup.marks.indexOf(seen.glyph)));
+  const sad = anchor(b + u16(b + 2 + 2 * seenLookup.bases.indexOf(MEDIAL_SAD)));
+  for (const haraka of [DAMMA, SUKUN].map(glyphFor)) {
+    const sign = signAbove(haraka, harakaLookup).get(MEDIAL_SAD);
+    rules.push({ before: [[haraka], [MEDIAL_SAD]], x: sad.x - own.x + seen.x - sign.x, y: sad.y - own.y + seen.y - sign.y });
+  }
   for (const glyph of [...SMALL_WAW_FORMS, SMALL_YEH])
     rules.push({ before: [MADDAHS, [glyph]], x: 0, y: letter(glyph).y - onSmall.get(glyph).y });
   for (const [glyph, sign] of onDagger) {

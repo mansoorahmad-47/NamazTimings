@@ -93,8 +93,10 @@ internal class Library private constructor(private val db: SQLiteDatabase, priva
         }
     }
 
+    // The source of Yusuf Ali's translation drops the first of the letters that open 12 surahs: "L. M" for "A. L. M".
+    private val yusuf = "CASE WHEN yusuf LIKE 'L. %' THEN 'A. '||yusuf ELSE yusuf END"
     // Optional editions use the original Arabic for previews until opened.
-    private val columns = listOf("kanz","hasan","jun","ar","pick","yusuf","noor","ar","ar","ar","ar","ar","rowwad")
+    private val columns = listOf("kanz","hasan","jun","ar","pick",yusuf,"noor","ar","ar","ar","ar","ar","rowwad")
     private fun extra(edition:Int): List<String>? = when {
         edition==QuranReading.JALANDHRY -> jalandhry
         LibraryMedia.isTranslationSaved(context,edition) && edition in LibraryMedia.editions ->
