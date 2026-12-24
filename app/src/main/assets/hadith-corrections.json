@@ -1,0 +1,1189 @@
+{
+ "about": "Characters that the Hadith API source text lost or added. Each correction replaces \"find\" with \"replace\" in one text of one hadith, and cites a published copy that has the corrected words. No other wording may be changed here. \"num\" is the number the app shows.",
+ "editions": {
+  "Open-Hadith-Data": "https://github.com/mhashim6/Open-Hadith-Data/tree/1515f6cba21efed20d8916bf55acef1dffa0d2d5 (independent of sunnah.com; # is the number in the first column of its file)"
+ },
+ "corrections": [
+  {
+   "book": "bukhari",
+   "num": "834",
+   "field": "ar",
+   "find": "كَثِيرًا \ufffd\ufffdَلاَ يَغْفِرُ",
+   "replace": "كَثِيرًا وَلاَ يَغْفِرُ",
+   "source": [
+    "https://sunnah.com/bukhari:834",
+    "Open-Hadith-Data sahih_al-bukhari #790"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "1748",
+   "field": "ar",
+   "find": "عَنْ عَ\ufffd\ufffdْدِ اللَّهِ",
+   "replace": "عَنْ عَبْدِ اللَّهِ",
+   "source": [
+    "https://sunnah.com/bukhari:1748",
+    "Open-Hadith-Data sahih_al-bukhari #1630"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "2898",
+   "field": "ar",
+   "find": "رَسُولِ اللَّه\ufffd\ufffd صلى",
+   "replace": "رَسُولِ اللَّهِ صلى",
+   "source": [
+    "https://sunnah.com/bukhari:2898",
+    "Open-Hadith-Data sahih_al-bukhari #2683"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "3007",
+   "field": "ar",
+   "find": "مِنْهُ، مَرَّ\ufffd\ufffdَيْنِ قَالَ",
+   "replace": "مِنْهُ، مَرَّتَيْنِ قَالَ",
+   "source": [
+    "https://sunnah.com/bukhari:3007",
+    "Open-Hadith-Data sahih_al-bukhari #2785"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "3304",
+   "field": "ar",
+   "find": "مُغْلَقًا \u200f\"\u200f\u200f.\ufffd\ufffd\ufffd قَالَ",
+   "replace": "مُغْلَقًا \u200f\"\u200f\u200f.\u200f قَالَ",
+   "source": [
+    "https://github.com/AhmedBaset/hadith-json, copied from https://sunnah.com/bukhari:3304"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "3733",
+   "field": "ar",
+   "find": "سَرَقَتْ، فَقَالُ\ufffd\ufffdا مَنْ",
+   "replace": "سَرَقَتْ، فَقَالُوا مَنْ",
+   "source": [
+    "https://sunnah.com/bukhari:3733",
+    "Open-Hadith-Data sahih_al-bukhari #3453"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "4214",
+   "field": "ar",
+   "find": "عليه وسلم\ufffd\ufffd فَاسْتَحْيَيْتُ\u200f.\u200f",
+   "replace": "عليه وسلم، فَاسْتَحْيَيْتُ\u200f.\u200f",
+   "source": [
+    "https://sunnah.com/bukhari:4214"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "4323",
+   "field": "ar",
+   "find": "قَالَ فَانْزِع\ufffd\ufffd هَذَا",
+   "replace": "قَالَ فَانْزِعْ هَذَا",
+   "source": [
+    "https://sunnah.com/bukhari:4323",
+    "Open-Hadith-Data sahih_al-bukhari #3979"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "4569",
+   "field": "ar",
+   "find": "وَاخْتِلاَفِ \ufffd\ufffdللَّيْلِ وَالنَّهَارِ",
+   "replace": "وَاخْتِلاَفِ اللَّيْلِ وَالنَّهَارِ",
+   "source": [
+    "https://sunnah.com/bukhari:4569",
+    "Open-Hadith-Data sahih_al-bukhari #4203"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "4669",
+   "field": "ar",
+   "find": "عَنْ أَب\ufffd\ufffdي مَسْعُودٍ",
+   "replace": "عَنْ أَبِي مَسْعُودٍ",
+   "source": [
+    "https://sunnah.com/bukhari:4669",
+    "Open-Hadith-Data sahih_al-bukhari #4301"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "4757",
+   "field": "ar",
+   "find": "بَكْرٍ vوَالسَّعَةِ",
+   "replace": "بَكْرٍ {وَالسَّعَةِ",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=4757&bookid=1"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "4822",
+   "field": "ar",
+   "find": "قَالُوا \ufffc رَبَّنَا",
+   "replace": "قَالُوا {رَبَّنَا",
+   "source": [
+    "Open-Hadith-Data sahih_al-bukhari #4448"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "4822",
+   "field": "ar",
+   "find": "مُؤْمِنُونَ \ufffc فَقِيلَ",
+   "replace": "مُؤْمِنُونَ} فَقِيلَ",
+   "source": [
+    "Open-Hadith-Data sahih_al-bukhari #4448"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "4822",
+   "field": "ar",
+   "find": "تَعَالَى \ufffc فَارْتَقِبْ يَوْمَ تَأْتِي السَّمَاءُ بِدُخَانٍ مُبِينٍ إِلَى قَوْلِهِ جَلَّ ذِكْرُهُ إِنَّا مُنْتَقِمُونَ",
+   "replace": "تَعَالَى {فَارْتَقِبْ يَوْمَ تَأْتِي السَّمَاءُ بِدُخَانٍ مُبِينٍ إِلَى قَوْلِهِ جَلَّ ذِكْرُهُ إِنَّا مُنْتَقِمُونَ}",
+   "source": [
+    "Open-Hadith-Data sahih_al-bukhari #4448"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "4913",
+   "field": "ar",
+   "find": "اللَّتَانِ تَظَاهَرَتَ\ufffd\ufffd عَلَى",
+   "replace": "اللَّتَانِ تَظَاهَرَتَا عَلَى",
+   "source": [
+    "https://sunnah.com/bukhari:4913",
+    "Open-Hadith-Data sahih_al-bukhari #4532"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "5167",
+   "field": "ar",
+   "find": "أَهْلِكَ \ufffd\ufffdَمَالِكَ\u200f.\u200f فَخَرَجَ",
+   "replace": "أَهْلِكَ وَمَالِكَ\u200f.\u200f فَخَرَجَ",
+   "source": [
+    "https://sunnah.com/bukhari:5167",
+    "Open-Hadith-Data sahih_al-bukhari #4769"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "6522",
+   "field": "ar",
+   "find": "عَلَى بَ\ufffd\ufffdِيرٍ، وَعَشَرَةٌ",
+   "replace": "عَلَى بَعِيرٍ، وَعَشَرَةٌ",
+   "source": [
+    "https://sunnah.com/bukhari:6522",
+    "Open-Hadith-Data sahih_al-bukhari #6041"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "7370",
+   "field": "ar",
+   "find": "أُخْبِرَتْ عَا\ufffd\ufffdِشَةُ بِالأَمْرِ",
+   "replace": "أُخْبِرَتْ عَائِشَةُ بِالأَمْرِ",
+   "source": [
+    "https://sunnah.com/bukhari:7370",
+    "Open-Hadith-Data sahih_al-bukhari #6822"
+   ]
+  },
+  {
+   "book": "bukhari",
+   "num": "7555",
+   "field": "ar",
+   "find": "شَيْئًا ف\ufffd\ufffdقَذِرْتُهُ، فَحَلَفْتُ",
+   "replace": "شَيْئًا فَقَذِرْتُهُ، فَحَلَفْتُ",
+   "source": [
+    "https://sunnah.com/bukhari:7555",
+    "Open-Hadith-Data sahih_al-bukhari #7000"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "218",
+   "field": "ur",
+   "find": " <ہیڈنگ 2> </ہیڈنگ 2>",
+   "replace": "",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=218&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "280",
+   "field": "ur",
+   "find": " <ہیڈنگ 1> </ہیڈنگ 1>",
+   "replace": "",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=280&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "305",
+   "field": "ar",
+   "find": "إِلاَّ ن\ufffd\ufffdفْسٌ مُسْلِمَةٌ",
+   "replace": "إِلاَّ نَفْسٌ مُسْلِمَةٌ",
+   "source": [
+    "https://sunnah.com/muslim:111",
+    "Open-Hadith-Data sahih_muslim #162"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "403",
+   "field": "ar",
+   "find": "قُلْتُ مَ\ufffd\ufffd أَنَا",
+   "replace": "قُلْتُ مَا أَنَا",
+   "source": [
+    "https://sunnah.com/muslim:160a",
+    "Open-Hadith-Data sahih_muslim #231"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "591",
+   "field": "ur",
+   "find": "عائشہ \u200eؓؓؓؓؓؓؓؓؓؓؓؓؓؓسے",
+   "replace": "عائشہ ؓ سے",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=591&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "680",
+   "field": "ur",
+   "find": "عائشہ ؓ\ue002 سے",
+   "replace": "عائشہ ؓ سے",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=680&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "762",
+   "field": "ur",
+   "find": " <عربی> </عربی>",
+   "replace": "",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=762&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "894",
+   "field": "ur",
+   "find": " ﴿<http : //tanzil.net/tanzil.net>﴾",
+   "replace": "",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=894&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "975",
+   "field": "ur",
+   "find": " <ہیڈنگ 2> </ہیڈنگ 2>",
+   "replace": "",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=975&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "1047",
+   "field": "ur",
+   "find": " <ہیڈنگ 1> </ہیڈنگ 1>",
+   "replace": "",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=1047&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "1333",
+   "field": "ur",
+   "find": "مسلم \ue002 نے",
+   "replace": "مسلم نے",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=1333&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "1522",
+   "field": "ar",
+   "find": "اللَّهُ بِه\ufffd\ufffdنَّ الْخَطَايَا",
+   "replace": "اللَّهُ بِهِنَّ الْخَطَايَا",
+   "source": [
+    "https://sunnah.com/muslim:667",
+    "Open-Hadith-Data sahih_muslim #1071"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "1918",
+   "field": "ur",
+   "find": " ﴿<http : //tanzil.net/>﴾",
+   "replace": "",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=1918&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "2290",
+   "field": "ur",
+   "find": " ﴿<http : //tanzil.net/>﴾",
+   "replace": "",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=2290&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "2363",
+   "field": "ar",
+   "find": "أَبِي مُوسَى\ufffd\ufffd عَنِ",
+   "replace": "أَبِي مُوسَى، عَنِ",
+   "source": [
+    "https://sunnah.com/muslim:1023"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "2626",
+   "field": "ar",
+   "find": "شِئْتَ وَأَ\ufffd\ufffdْطِرْ إِنْ",
+   "replace": "شِئْتَ وَأَفْطِرْ إِنْ",
+   "source": [
+    "https://sunnah.com/muslim:1121b",
+    "Open-Hadith-Data sahih_muslim #1890"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "2980",
+   "field": "ur",
+   "find": "( کہاJ ہمیں",
+   "replace": "( کہا ) ہمیں",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=2980&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "2990",
+   "field": "ar",
+   "find": "لَهُمَا طَوَا\ufffd\ufffdًا وَاحِدًا",
+   "replace": "لَهُمَا طَوَافًا وَاحِدًا",
+   "source": [
+    "https://sunnah.com/muslim:1230b",
+    "Open-Hadith-Data sahih_muslim #2165"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "3078",
+   "field": "ur",
+   "find": "﴿<http : //tanzil.net/>﴾",
+   "replace": "",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=3078&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "3678",
+   "field": "ur",
+   "find": " <انڈر لائن > </انڈر لائن >",
+   "replace": "",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=3678&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "4087",
+   "field": "ar",
+   "find": "أَمِ الْفِ\ufffd\ufffdَّةُ بِالْفِضَّةِ",
+   "replace": "أَمِ الْفِضَّةُ بِالْفِضَّةِ",
+   "source": [
+    "https://sunnah.com/muslim:1594d",
+    "Open-Hadith-Data sahih_muslim #2989"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "4601",
+   "field": "en",
+   "find": "Mu'adh>br> Was",
+   "replace": "Mu'adh Was",
+   "source": [
+    "Markup only: an HTML line break with its first character lost"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "4607",
+   "field": "ar",
+   "find": "كَانَ مِن\ufffd\ufffd آبَائِهِ",
+   "replace": "كَانَ مِنْ آبَائِهِ",
+   "source": [
+    "https://sunnah.com/muslim:1773a",
+    "Open-Hadith-Data sahih_muslim #3322"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "4637",
+   "field": "ur",
+   "find": " ﴿<http : //tanzil.net/>﴾",
+   "replace": "",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=4637&bookid=2"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "5519",
+   "field": "ar",
+   "find": "حَدَّثَنَا إِسْح\ufffd\ufffdاقُ بْنُ",
+   "replace": "حَدَّثَنَا إِسْحَاقُ بْنُ",
+   "source": [
+    "https://sunnah.com/muslim:2107a",
+    "Open-Hadith-Data sahih_muslim #3933"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "5520",
+   "field": "ar",
+   "find": "حَدَّثَنَا إِسْح\ufffd\ufffdاقُ بْنُ",
+   "replace": "حَدَّثَنَا إِسْحَاقُ بْنُ",
+   "source": [
+    "https://sunnah.com/muslim:2107a",
+    "Open-Hadith-Data sahih_muslim #3933"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "5770",
+   "field": "ar",
+   "find": "إِنِّي سَقَيْت\ufffd\ufffdهُ عَسَلاً",
+   "replace": "إِنِّي سَقَيْتُهُ عَسَلاً",
+   "source": [
+    "https://sunnah.com/muslim:2217a",
+    "Open-Hadith-Data sahih_muslim #4107"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "5826",
+   "field": "ar",
+   "find": "\\\"",
+   "replace": "\"",
+   "source": [
+    "Open-Hadith-Data sahih_muslim #4141"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "5827",
+   "field": "ar",
+   "find": "\\\"",
+   "replace": "\"",
+   "source": [
+    "Open-Hadith-Data sahih_muslim #4141"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "6165",
+   "field": "ar",
+   "find": "عَلَيْنَا وَ\ufffd\ufffdَلَى أَخِي",
+   "replace": "عَلَيْنَا وَعَلَى أَخِي",
+   "source": [
+    "https://sunnah.com/muslim:2380c",
+    "Open-Hadith-Data sahih_muslim #4386"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "6270",
+   "field": "ar",
+   "find": "إِلَىَّ \ufffd\ufffdَدِيثًا لاَ",
+   "replace": "إِلَىَّ حَدِيثًا لاَ",
+   "source": [
+    "https://sunnah.com/muslim:2429",
+    "Open-Hadith-Data sahih_muslim #517"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "6364",
+   "field": "ar",
+   "find": "شَيْبَةَ، حَدَّثَ\ufffd\ufffdَا وَكِيعٌ،",
+   "replace": "شَيْبَةَ، حَدَّثَنَا وَكِيعٌ،",
+   "source": [
+    "https://sunnah.com/muslim:2475b",
+    "Open-Hadith-Data sahih_muslim #4523"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "6459",
+   "field": "ar",
+   "find": "بْنُ رَافِ\ufffd\ufffdٍ، وَعَبْدُ",
+   "replace": "بْنُ رَافِعٍ، وَعَبْدُ",
+   "source": [
+    "https://sunnah.com/muslim:2527d",
+    "Open-Hadith-Data sahih_muslim #873"
+   ]
+  },
+  {
+   "book": "muslim",
+   "num": "7512",
+   "field": "ar",
+   "find": "وَكَانَ \ufffd\ufffdَجُلٌ مِنَ",
+   "replace": "وَكَانَ رَجُلٌ مِنَ",
+   "source": [
+    "https://sunnah.com/muslim/55 (Sahih Muslim 3006-3014)",
+    "Open-Hadith-Data sahih_muslim #5328"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "615",
+   "field": "ar",
+   "find": "عَنْ ي\ufffd\ufffdمِينِهِ فَيُقْبِلُ",
+   "replace": "عَنْ يَمِينِهِ فَيُقْبِلُ",
+   "source": [
+    "https://sunnah.com/abudawud:615",
+    "Open-Hadith-Data sunan_abu-dawud #520"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "741",
+   "field": "ar",
+   "find": "عَلَى اب\ufffd\ufffdنِ عُمَرَ",
+   "replace": "عَلَى ابْنِ عُمَرَ",
+   "source": [
+    "https://sunnah.com/abudawud:741",
+    "Open-Hadith-Data sunan_abu-dawud #632"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "975",
+   "field": "ar",
+   "find": "سُلَيْمَانَ بْ\ufffd\ufffdِ سَمُرَةَ،",
+   "replace": "سُلَيْمَانَ بْنِ سَمُرَةَ،",
+   "source": [
+    "https://sunnah.com/abudawud:975",
+    "Open-Hadith-Data sunan_abu-dawud #829"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "1840",
+   "field": "ar",
+   "find": "عَلَيْهِ \ufffd\ufffdَقَالَ مَنْ",
+   "replace": "عَلَيْهِ فَقَالَ مَنْ",
+   "source": [
+    "https://sunnah.com/abudawud:1840",
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=1840&bookid=3"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "2165",
+   "field": "ar",
+   "find": "ظَنَنَّا \ufffd\ufffdَنْ قَدْ",
+   "replace": "ظَنَنَّا أَنْ قَدْ",
+   "source": [
+    "https://sunnah.com/abudawud:2165",
+    "Open-Hadith-Data sunan_abu-dawud #225"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "2440",
+   "field": "ar",
+   "find": "صَوْمِ يَوْ\ufffd\ufffdِ عَرَفَةَ",
+   "replace": "صَوْمِ يَوْمِ عَرَفَةَ",
+   "source": [
+    "https://sunnah.com/abudawud:2440",
+    "Open-Hadith-Data sunan_abu-dawud #2084"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "2706",
+   "field": "ar",
+   "find": "وَأَخْرِجَتُنَا مِنْ\ufffd\ufffdُ مُمْلاَةٌ",
+   "replace": "وَأَخْرِجَتُنَا مِنْهُ مُمْلاَةٌ",
+   "source": [
+    "https://sunnah.com/abudawud:2706",
+    "Open-Hadith-Data sunan_abu-dawud #2331"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "3014",
+   "field": "ar",
+   "find": "وَمَا يَنْ\ufffd\ufffdِلُ بِهِ",
+   "replace": "وَمَا يَنْزِلُ بِهِ",
+   "source": [
+    "https://sunnah.com/abudawud:3014",
+    "Open-Hadith-Data sunan_abu-dawud #2619"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "3215",
+   "field": "ar",
+   "find": "رَسُولِ اللّ\ufffd\ufffdهِ صلى",
+   "replace": "رَسُولِ اللَّهِ صلى",
+   "source": [
+    "https://sunnah.com/abudawud:3215",
+    "Open-Hadith-Data sunan_abu-dawud #2800"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "3561",
+   "field": "ar",
+   "find": "الْحَسَنِ، ع\ufffd\ufffdنْ سَمُرَةَ،",
+   "replace": "الْحَسَنِ، عَنْ سَمُرَةَ،",
+   "source": [
+    "https://sunnah.com/abudawud:3561",
+    "Open-Hadith-Data sunan_abu-dawud #3091"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "4136",
+   "field": "ur",
+   "find": "اتاr دے",
+   "replace": "اتار دے",
+   "source": [
+    "https://islamicurdubooks.com/hadith/hadith-.php?hadith_number=4136&bookid=3"
+   ]
+  },
+  {
+   "book": "abudawud",
+   "num": "4909",
+   "field": "ar",
+   "find": "عَنْ عَائ\ufffd\ufffdشَةَ، رضى",
+   "replace": "عَنْ عَائِشَةَ، رضى",
+   "source": [
+    "https://sunnah.com/abudawud:4909",
+    "Open-Hadith-Data sunan_abu-dawud #4263"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "147",
+   "field": "ar",
+   "find": "أَهْرِيقُوا عَلَيْ\ufffd\ufffdِ سَجْلاً",
+   "replace": "أَهْرِيقُوا عَلَيْهِ سَجْلاً",
+   "source": [
+    "https://sunnah.com/tirmidhi:147",
+    "Open-Hadith-Data sunan_al-tirmidhi #137"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "302",
+   "field": "ar",
+   "find": "تَذْهَبْ \ufffd\ufffdُلُّهَا \u200f.\u200f",
+   "replace": "تَذْهَبْ كُلُّهَا \u200f.\u200f",
+   "source": [
+    "https://sunnah.com/tirmidhi:302",
+    "Open-Hadith-Data sunan_al-tirmidhi #278"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "315",
+   "field": "ar",
+   "find": "خَرَجَ $$قَالَ",
+   "replace": "خَرَجَ قَالَ",
+   "source": [
+    "Open-Hadith-Data sunan_al-tirmidhi #289"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "767",
+   "field": "ar",
+   "find": "وَلَمْ يُ\ufffd\ufffdْطِرْ \u200f\"\u200f",
+   "replace": "وَلَمْ يُفْطِرْ \u200f\"\u200f",
+   "source": [
+    "https://sunnah.com/tirmidhi:767",
+    "Open-Hadith-Data sunan_al-tirmidhi #698"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "1049",
+   "field": "ar",
+   "find": "أَنْ لا\ufffd\ufffd تَدَعَ",
+   "replace": "أَنْ لاَ تَدَعَ",
+   "source": [
+    "https://sunnah.com/tirmidhi:1049",
+    "Open-Hadith-Data sunan_al-tirmidhi #970"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "1284",
+   "field": "ar",
+   "find": "كَرِهَ بَعْض\ufffd\ufffd أَهْلِ",
+   "replace": "كَرِهَ بَعْضُ أَهْلِ",
+   "source": [
+    "https://sunnah.com/tirmidhi:1284",
+    "Open-Hadith-Data sunan_al-tirmidhi #1205"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "2240",
+   "field": "ar",
+   "find": "قَالَ فَيَرْغَب\ufffd\ufffd عِيسَى",
+   "replace": "قَالَ فَيَرْغَبُ عِيسَى",
+   "source": [
+    "https://sunnah.com/tirmidhi:2240",
+    "Open-Hadith-Data sunan_al-tirmidhi #2166"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "2498",
+   "field": "ar",
+   "find": "مَعَهُ رَاحِلَتُه\ufffd\ufffd عَلَيْهَا",
+   "replace": "مَعَهُ رَاحِلَتُهُ عَلَيْهَا",
+   "source": [
+    "https://sunnah.com/tirmidhi:2498",
+    "Open-Hadith-Data sunan_al-tirmidhi #2422"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "3163",
+   "field": "ar",
+   "find": "تَمَكُّثٍ ث\ufffd\ufffdمَّ قَالَ",
+   "replace": "تَمَكُّثٍ ثُمَّ قَالَ",
+   "source": [
+    "https://sunnah.com/tirmidhi:3163",
+    "Open-Hadith-Data sunan_al-tirmidhi #3087"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "3301",
+   "field": "ar",
+   "find": "وَرَسُولُهُ أَعْلَم\ufffd\ufffd سَلَّمَ",
+   "replace": "وَرَسُولُهُ أَعْلَمُ سَلَّمَ",
+   "source": [
+    "https://sunnah.com/tirmidhi:3301",
+    "Open-Hadith-Data sunan_al-tirmidhi #3223"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "3450",
+   "field": "ar",
+   "find": "حَدَّثَنَا \ufffd\ufffdُتَيْبَةُ، حَدَّثَنَا",
+   "replace": "حَدَّثَنَا قُتَيْبَةُ، حَدَّثَنَا",
+   "source": [
+    "https://sunnah.com/tirmidhi:3450",
+    "Open-Hadith-Data sunan_al-tirmidhi #726"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "3538",
+   "field": "ar",
+   "find": "هَذَا الْحَدِيث\ufffd\ufffd عَنْ",
+   "replace": "هَذَا الْحَدِيثُ عَنْ",
+   "source": [
+    "https://sunnah.com/tirmidhi:3538",
+    "Open-Hadith-Data sunan_al-tirmidhi #3461"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "3789",
+   "field": "ar",
+   "find": "هَذَا \ufffd\ufffdَدِيثٌ حَسَنٌ",
+   "replace": "هَذَا حَدِيثٌ حَسَنٌ",
+   "source": [
+    "https://sunnah.com/tirmidhi:3789",
+    "Open-Hadith-Data sunan_al-tirmidhi #3722"
+   ]
+  },
+  {
+   "book": "tirmidhi",
+   "num": "3893",
+   "field": "ar",
+   "find": "صلى ا\ufffd\ufffdله عليه",
+   "replace": "صلى الله عليه",
+   "source": [
+    "https://sunnah.com/tirmidhi:3893",
+    "Open-Hadith-Data sunan_al-tirmidhi #3828"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "135",
+   "field": "ar",
+   "find": "رُزَيْقٍ، \ufffd\ufffdَنْ مَنْصُورٍ،",
+   "replace": "رُزَيْقٍ، عَنْ مَنْصُورٍ،",
+   "source": [
+    "https://sunnah.com/nasai:135",
+    "Open-Hadith-Data sunan_al-nasai #135"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "268",
+   "field": "ar",
+   "find": "الله ع\ufffd\ufffdيه وسلم",
+   "replace": "الله عليه وسلم",
+   "source": [
+    "https://sunnah.com/nasai:268",
+    "Open-Hadith-Data sunan_al-nasai #268"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "1298",
+   "field": "ar",
+   "find": "\u200f.\u200f فَقَال\ufffd\ufffd رَسُولُ",
+   "replace": "\u200f.\u200f فَقَالَ رَسُولُ",
+   "source": [
+    "https://sunnah.com/nasai:1298",
+    "Open-Hadith-Data sunan_al-nasai #1281"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "1833",
+   "field": "ar",
+   "find": "مَسْخُوطًا $$عَلَيْكِ",
+   "replace": "مَسْخُوطًا عَلَيْكِ",
+   "source": [
+    "Open-Hadith-Data sunan_al-nasai #1810"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "1944",
+   "field": "ar",
+   "find": "أَخْبَرَنَا إِسْحَاق\ufffd\ufffd بْنُ",
+   "replace": "أَخْبَرَنَا إِسْحَاقُ بْنُ",
+   "source": [
+    "https://sunnah.com/nasai:1944",
+    "Open-Hadith-Data sunan_al-nasai #1918"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "2069",
+   "field": "ar",
+   "find": "يَيْبَسَا \ufffd\ufffd\ufffd\"\u200f \u200f.\u200f",
+   "replace": "يَيْبَسَا \u200f\"\u200f \u200f.\u200f",
+   "source": [
+    "https://github.com/AhmedBaset/hadith-json, copied from https://sunnah.com/nasai:2069"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "2218",
+   "field": "ar",
+   "find": "قَالَ أَخْ\ufffd\ufffdَرَنِي يُونُسُ،",
+   "replace": "قَالَ أَخْبَرَنِي يُونُسُ،",
+   "source": [
+    "https://sunnah.com/nasai:2218",
+    "Open-Hadith-Data sunan_al-nasai #2188"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "2746",
+   "field": "ar",
+   "find": "إِنِّي أُ\ufffd\ufffdْهِدُكُمْ أَنِّي",
+   "replace": "إِنِّي أُشْهِدُكُمْ أَنِّي",
+   "source": [
+    "https://sunnah.com/nasai:2746",
+    "Open-Hadith-Data sunan_al-nasai #2696"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "2882",
+   "field": "ar",
+   "find": "شُمَيْلٍ، قَا\ufffd\ufffdَ أَنْبَأَنَا",
+   "replace": "شُمَيْلٍ، قَالَ أَنْبَأَنَا",
+   "source": [
+    "https://sunnah.com/nasai:2882",
+    "Open-Hadith-Data sunan_al-nasai #2833"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "3183",
+   "field": "ar",
+   "find": "نَعَمْ \ufffd\ufffdَأَرْجُو أَنْ",
+   "replace": "نَعَمْ وَأَرْجُو أَنْ",
+   "source": [
+    "https://sunnah.com/nasai:3183",
+    "Open-Hadith-Data sunan_al-nasai #3132"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "3317",
+   "field": "ar",
+   "find": "بْنِ ع\ufffd\ufffdرْوَةَ، عَنْ",
+   "replace": "بْنِ عُرْوَةَ، عَنْ",
+   "source": [
+    "https://sunnah.com/nasai:3317",
+    "Open-Hadith-Data sunan_al-nasai #3265"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "4513",
+   "field": "en",
+   "find": "<Abu Hurairah said",
+   "replace": "Abu Hurairah said",
+   "source": [
+    "https://sunnah.com/nasai:4513"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "4600",
+   "field": "ar",
+   "find": "بِمَنْزِلَةِ الط\ufffd\ufffdَعَامِ \u200f.\u200f",
+   "replace": "بِمَنْزِلَةِ الطَّعَامِ \u200f.\u200f",
+   "source": [
+    "https://sunnah.com/nasai:4600",
+    "Open-Hadith-Data sunan_al-nasai #4522"
+   ]
+  },
+  {
+   "book": "nasai",
+   "num": "4805",
+   "field": "ar",
+   "find": "عَنْ جَدِّه\ufffd\ufffd، قَالَ",
+   "replace": "عَنْ جَدِّهِ، قَالَ",
+   "source": [
+    "https://sunnah.com/nasai:4805",
+    "Open-Hadith-Data sunan_al-nasai #4723"
+   ]
+  },
+  {
+   "book": "ibnmajah",
+   "num": "407",
+   "field": "ar",
+   "find": "أَبِي شَيْ\ufffd\ufffdَةَ، حَدَّثَنَا",
+   "replace": "أَبِي شَيْبَةَ، حَدَّثَنَا",
+   "source": [
+    "https://sunnah.com/ibnmajah:407",
+    "Open-Hadith-Data sunan_ibn-maja #401"
+   ]
+  },
+  {
+   "book": "ibnmajah",
+   "num": "940",
+   "field": "ar",
+   "find": "عُمَرُ \ufffd\ufffdْنُ عُبَيْدٍ،",
+   "replace": "عُمَرُ بْنُ عُبَيْدٍ،",
+   "source": [
+    "https://sunnah.com/ibnmajah:940",
+    "Open-Hadith-Data sunan_ibn-maja #930"
+   ]
+  },
+  {
+   "book": "ibnmajah",
+   "num": "1219",
+   "field": "ar",
+   "find": "أَبِي شَيْبَة\ufffd\ufffd، قَالاَ",
+   "replace": "أَبِي شَيْبَةَ، قَالاَ",
+   "source": [
+    "https://sunnah.com/ibnmajah:1219",
+    "Open-Hadith-Data sunan_ibn-maja #1209"
+   ]
+  },
+  {
+   "book": "ibnmajah",
+   "num": "1344",
+   "field": "ar",
+   "find": "عَبْدِ اللّ\ufffd\ufffdهِ الْحَمَّالُ،",
+   "replace": "عَبْدِ اللَّهِ الْحَمَّالُ،",
+   "source": [
+    "https://sunnah.com/ibnmajah:1344",
+    "Open-Hadith-Data sunan_ibn-maja #1334"
+   ]
+  },
+  {
+   "book": "ibnmajah",
+   "num": "1980",
+   "field": "ar",
+   "find": "بِنْتِ حُ\ufffd\ufffdَىٍّ جِئْنَ",
+   "replace": "بِنْتِ حُيَىٍّ جِئْنَ",
+   "source": [
+    "https://sunnah.com/ibnmajah:1980",
+    "Open-Hadith-Data sunan_ibn-maja #1970"
+   ]
+  },
+  {
+   "book": "ibnmajah",
+   "num": "3013",
+   "field": "ar",
+   "find": "فَإِنِّي آ\ufffd\ufffdُذُ لِلْمَظْلُومِ",
+   "replace": "فَإِنِّي آخُذُ لِلْمَظْلُومِ",
+   "source": [
+    "https://sunnah.com/ibnmajah:3013",
+    "Open-Hadith-Data sunan_ibn-maja #3004"
+   ]
+  },
+  {
+   "book": "ibnmajah",
+   "num": "3731",
+   "field": "ar",
+   "find": "عُمَرُ سَمِعْ\ufffd\ufffdُ رَسُولَ",
+   "replace": "عُمَرُ سَمِعْتُ رَسُولَ",
+   "source": [
+    "https://sunnah.com/ibnmajah:3731",
+    "Open-Hadith-Data sunan_ibn-maja #3721"
+   ]
+  },
+  {
+   "book": "ibnmajah",
+   "num": "4030",
+   "field": "ar",
+   "find": "أَنَّهُ لَيْلَة\ufffd\ufffd أُسْرِيَ",
+   "replace": "أَنَّهُ لَيْلَةَ أُسْرِيَ",
+   "source": [
+    "https://sunnah.com/ibnmajah:4030",
+    "Open-Hadith-Data sunan_ibn-maja #4020"
+   ]
+  },
+  {
+   "book": "nawawi",
+   "num": "6",
+   "field": "ar",
+   "find": "<br>",
+   "replace": "\n",
+   "source": [
+    "https://sunnah.com/nawawi40:6"
+   ]
+  },
+  {
+   "book": "nawawi",
+   "num": "8",
+   "field": "ar",
+   "find": "<br>",
+   "replace": "\n",
+   "source": [
+    "https://sunnah.com/nawawi40:8"
+   ]
+  },
+  {
+   "book": "nawawi",
+   "num": "9",
+   "field": "ar",
+   "find": "<br>",
+   "replace": "\n",
+   "source": [
+    "https://sunnah.com/nawawi40:9"
+   ]
+  },
+  {
+   "book": "nawawi",
+   "num": "13",
+   "field": "ar",
+   "find": "<br>",
+   "replace": "\n",
+   "source": [
+    "https://sunnah.com/nawawi40:13"
+   ]
+  },
+  {
+   "book": "nawawi",
+   "num": "14",
+   "field": "ar",
+   "find": "<br>",
+   "replace": "\n",
+   "source": [
+    "https://sunnah.com/nawawi40:14"
+   ]
+  },
+  {
+   "book": "nawawi",
+   "num": "15",
+   "field": "ar",
+   "find": "<br>",
+   "replace": "\n",
+   "source": [
+    "https://sunnah.com/nawawi40:15"
+   ]
+  },
+  {
+   "book": "nawawi",
+   "num": "16",
+   "field": "ar",
+   "find": "<br>",
+   "replace": "\n",
+   "source": [
+    "https://sunnah.com/nawawi40:16"
+   ]
+  },
+  {
+   "book": "nawawi",
+   "num": "20",
+   "field": "ar",
+   "find": "<br>",
+   "replace": "\n",
+   "source": [
+    "https://sunnah.com/nawawi40:20"
+   ]
+  },
+  {
+   "book": "nawawi",
+   "num": "26",
+   "field": "ar",
+   "find": "<br>",
+   "replace": "\n",
+   "source": [
+    "https://sunnah.com/nawawi40:26"
+   ]
+  },
+  {
+   "book": "nawawi",
+   "num": "37",
+   "field": "ar",
+   "find": "<br>",
+   "replace": "\n",
+   "source": [
+    "https://sunnah.com/nawawi40:37"
+   ]
+  }
+ ]
+}

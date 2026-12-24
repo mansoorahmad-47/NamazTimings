@@ -93,6 +93,12 @@ for i,line in enumerate((assets/'asma.tsv').read_text(encoding='utf8').splitline
 assert con.execute('select count(*) from names').fetchone()[0]==99
 had='https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/'
 (licenses/'hadith.txt').write_bytes(fetch('hlic',had+'LICENSE'))
+# Letters the source lost and markup it left behind. Each correction cites a published copy.
+fixes={}
+for c in json.loads((assets/'hadith-corrections.json').read_text(encoding='utf8'))['corrections']:
+    assert c['source'] and c['find'] not in c['replace'],c  # the app may apply it again
+    fixes.setdefault((c['book'],c['num']),[]).append(c)
+damage=re.compile('[\ufffc\ufffd\ue000-\uf8ff]|</?[^\\W\\d_]|br>')
 for book in ['bukhari','muslim','abudawud','tirmidhi','nasai','ibnmajah','nawawi']:
     def read(lang):
         file=lang+'-'+book+'.json'
@@ -109,11 +115,19 @@ for book in ['bukhari','muslim','abudawud','tirmidhi','nasai','ibnmajah','nawawi
         eng=h['text']
         ur=urd.get(num,'')
         if not (ar or eng or ur):continue
+        row={'ar':ar,'en':eng,'ur':ur}
+        for c in fixes.pop((book,str(num)),[]):
+            # Stop if the source has changed, so that the correction is reviewed again.
+            assert c['find'] in row[c['field']],(book,num,c['find'])
+            row[c['field']]=row[c['field']].replace(c['find'],c['replace'])
+        ar,eng,ur=row['ar'],row['en'],row['ur']
+        assert not damage.search('\n'.join([section,ar,eng,ur])),(book,num)
         grades='\n'.join(g["name"]+' · '+g["grade"] for g in h['grades'])
         docs.append(fold(' '.join([ar,eng,ur])))
         con.execute("insert into hadith values(?,?,?,?,?,?,?,?)",(len(docs),book,str(num),section,ar,eng,ur,grades))
     print(book,len(docs),flush=True)
 con.commit()
+assert not fixes,fixes.keys()
 # Keep numeric bookmark and posting IDs stable for this edition.
 assert len(docs)==40630 and len(docs)<65536
 # TF-IDF postings alongside a compact multilingual latent semantic model.
