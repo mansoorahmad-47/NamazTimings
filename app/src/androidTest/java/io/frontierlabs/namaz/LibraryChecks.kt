@@ -23,6 +23,7 @@ import io.frontierlabs.namaz.core.Backup
 import io.frontierlabs.namaz.core.Deen
 import io.frontierlabs.namaz.core.ParahPages
 import io.frontierlabs.namaz.core.QuranReading
+import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -34,6 +35,30 @@ class LibraryChecks : Instrumentation() {
         super.onCreate(arguments)
         readerMode = arguments?.getString("readerMode") ?: "surah"
         start()
+    }
+
+    /** No hadith may show a lost letter or leftover markup, and every correction must be in effect. */
+    private fun checkHadithText(db: Library) {
+        val damage=Regex("[\uFFFC\uFFFD\uE000-\uF8FF]|</?\\p{L}|br>|tanzil\\.net")
+        val notArabic=Regex("[A-Za-z$\\\\]")
+        for (id in QuranReading.LAST+1..QuranReading.LAST+db.counts.values.sum()) {
+            val h=db.hadith(id)!!
+            check(listOf(h.section,h.ar,h.en,h.ur,h.grades).none { damage.containsMatchIn(it) }) { "Damaged text in ${h.book} ${h.num}" }
+            check(!notArabic.containsMatchIn(h.ar)) { "Stray characters in ${h.book} ${h.num}" }
+        }
+        val corrections=JSONObject(targetContext.assets.open("hadith-corrections.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+            .getJSONArray("corrections")
+        check(corrections.length()==111)
+        for (i in 0 until corrections.length()) {
+            val fix=corrections.getJSONObject(i)
+            val find=fix.getString("find"); val replace=fix.getString("replace")
+            val h=db.hadith(fix.getString("book"),fix.getString("num"))!!
+            val text=when(fix.getString("field")) { "ar" -> h.ar; "en" -> h.en; else -> h.ur }
+            check(replace in text && find !in text) { "Correction missing in ${h.book} ${h.num}" }
+            check(fix.getJSONArray("source").length()>0)
+        }
+        check(db.page("nawawi",0).single { it.num=="6" }==db.hadith("nawawi","6"))
+        if(LibraryMedia.hasRiyad(targetContext)) check(LibraryMedia.riyad(targetContext).none { damage.containsMatchIn(it.ar+it.en) })
     }
 
     override fun onStart() {
@@ -104,6 +129,7 @@ class LibraryChecks : Instrumentation() {
             }
             check(Deen.topics.all { db.hadith(it.book, it.number) != null })
             check((1..42).all { db.hadith("nawawi", it.toString()) != null })
+            checkHadithText(db)
             check(db.search("2:255", true, 4).single().id == db.findVerse(2,255))
             val official=db.verses(db.chapters.first(),QuranReading.JALANDHRY)
             check(official.size==7 && official.all { it.translation.any { c -> c in '\u0600'..'\u06ff' } })

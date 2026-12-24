@@ -417,6 +417,10 @@ to about 157 MB in app-private storage. Sources include [Tanzil Uthmani](https:/
 Edition details, licenses and download hashes are under
 [assets/licenses](app/src/main/assets/licenses). To rebuild the database,
 run `python tools/build_library.py` with requests, NumPy and scikit-learn.
+Some hadiths in the Hadith API source have lost letters or leftover markup.
+[hadith-corrections.json](app/src/main/assets/hadith-corrections.json) restores
+each one and cites a published copy. The app applies it when it reads a hadith,
+and the build script applies it when it builds the database.
 Review changes to source editions and IDs before replacing the pack. Update
 the extracted database version in Library.kt if the pack changes.
 

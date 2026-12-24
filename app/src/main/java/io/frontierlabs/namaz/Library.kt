@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import io.frontierlabs.namaz.core.Deen
 import io.frontierlabs.namaz.core.Lang
 import io.frontierlabs.namaz.core.QuranReading
+import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -122,8 +123,21 @@ internal class Library private constructor(private val db: SQLiteDatabase, priva
             start.toString(),end.toString()) { AudioRef(getInt(0),getInt(1)) }
     }
 
-    private fun Cursor.report() = Report(getInt(0),getString(1),getString(2),getString(3),
-        getString(4),getString(5),getString(6),getString(7))
+    // The source of the hadiths lost some letters and left markup in others. hadith-corrections.json
+    // restores each one and cites a published copy. The pack itself keeps the source text.
+    private val corrections by lazy {
+        val list = JSONObject(context.assets.open("hadith-corrections.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+            .getJSONArray("corrections")
+        List(list.length()) { list.getJSONObject(it) }.groupBy { it.getString("book")+":"+it.getString("num") }
+    }
+    /** Every hadith the app shows is read here. */
+    private fun Cursor.report(): Report {
+        val fixes = corrections[getString(1)+":"+getString(2)].orEmpty()
+        fun text(column: Int, field: String) = fixes.filter { it.getString("field")==field }
+            .fold(getString(column)) { text,fix -> text.replace(fix.getString("find"),fix.getString("replace")) }
+        return Report(getInt(0),getString(1),getString(2),getString(3),
+            text(4,"ar"),text(5,"en"),text(6,"ur"),getString(7))
+    }
     fun hadith(book: String, num: String) = rows("SELECT * FROM hadith WHERE book=? AND num=?",book,num) { report() }.firstOrNull()
     fun hadith(id: Int) = rows("SELECT * FROM hadith WHERE id=?",id.toString()) { report() }.firstOrNull()
     fun page(book: String, page: Int) = rows("SELECT * FROM hadith WHERE book=? ORDER BY id LIMIT 30 OFFSET ?",
