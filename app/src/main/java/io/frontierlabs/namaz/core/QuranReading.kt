@@ -120,6 +120,20 @@ object QuranReading {
         return if(words.size==5) words.take(4).joinToString(" ") to words[4] else null to text
     }
 
+    /** One ayah as a page prints it. [end] closes the ayah with its number. */
+    data class Printed(val bismillah:String?, val text:String, val end:String)
+    fun madinah(surah:Int, ayah:Int, stored:String):Printed {
+        val (bismillah,text)=opening(surah,ayah,stored)
+        return Printed(bismillah,forDisplay(text),"\u06DD"+ayah.toString().map { '\u0660'+(it-'0') }.joinToString(""))
+    }
+    /**
+     * The King Fahd Complex's IndoPak text ends each ayah with its number, which also carries the pause, ruku and
+     * sajdah signs. It leaves out the Bismillah that opens a surah, so [first], Al-Faatiha's first ayah, supplies it.
+     */
+    fun indoPak(surah:Int, ayah:Int, stored:String, first:String) = Printed(
+        if(ayah==1 && hasBismillah(surah)) first.substringBeforeLast(' ') else null,
+        stored.substringBeforeLast(' '),stored.substringAfterLast(' '))
+
     /** Only forward traversal counts; reopening at a saved position doesn't mark earlier verses. */
     fun passed(p: Passage, previousIndex: Int, nextIndex: Int): IntRange {
         val size = p.end - p.start + 1

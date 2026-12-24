@@ -28,7 +28,6 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
@@ -51,8 +50,7 @@ private const val LARGEST=52
 private const val PAGE_LEADING=2.1f
 private val PAGE_PAD=8.dp
 
-/** An ayah as a page prints it: the Bismillah apart, waqf signs joined to their words. */
-private data class PageAyah(val id:Int, val surah:Int, val ayah:Int, val bismillah:String?, val text:String)
+private data class PageAyah(val id:Int, val surah:Int, val ayah:Int, val page:QuranReading.Printed)
 
 /** The ayahs of one surah on one page. */
 private class Stretch(val surah:Surah, val ayahs:List<PageAyah>) {
@@ -62,8 +60,6 @@ private class Stretch(val surah:Surah, val ayahs:List<PageAyah>) {
 
 /** One recording to play. The Bismillah between surahs leads into an ayah without being one. */
 private data class Clip(val ref:AudioRef, val ayah:Int, val counts:Boolean)
-
-private fun arabicNumber(n:Int)=n.toString().map { '\u0660'+(it-'0') }.joinToString("")
 
 /**
  * A Para as fifteen pages of running ayahs, turned right to left like a printed Quran.
@@ -75,15 +71,14 @@ internal fun Shelf.ParahReader(initial:Int, chosen:Boolean, onPara:(Int)->Unit) 
     var pages by remember { mutableStateOf<List<List<PageAyah>>>(emptyList()) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(passage,attempt) {
+    LaunchedEffect(passage,indoPak,attempt) {
         failed=false
         try {
             pages=withContext(Dispatchers.IO) {
-                val ayahs=db.verses(passage.start,passage.end,0).map {
-                    val (bismillah,text)=QuranReading.opening(it.surah,it.ayah,it.ar)
-                    PageAyah(it.id,it.surah,it.ayah,bismillah,QuranReading.forDisplay(text))
-                }
-                val starts=ParahPages.starts(ayahs.map { ParahPages.weight(it.ayah,it.text) })
+                val verses=db.verses(passage.start,passage.end,0,indoPak)
+                val ayahs=verses.map { PageAyah(it.id,it.surah,it.ayah,it.page) }
+                // Divided by the Madinah text for both scripts, so an ayah stays on its page when the script changes.
+                val starts=ParahPages.starts(verses.map { ParahPages.weight(it.ayah,QuranReading.madinah(it.surah,it.ayah,it.ar).text) })
                 starts.mapIndexed { i,start -> ayahs.subList(start,starts.getOrElse(i+1) { ayahs.size }) }
             }
         } catch(e:CancellationException) { throw e } catch(_:Exception) { failed=true }
@@ -161,7 +156,7 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
         queue=pages.flatten().filter { it.id>=from }.flatMap {
             val own=Clip(AudioRef(it.surah,it.ayah),it.id,true)
             // Recordings leave out the Bismillah that opens a surah, so play Al-Faatiha's first ayah there.
-            if(it.bismillah!=null) listOf(Clip(AudioRef(1,1),it.id,false),own) else listOf(own)
+            if(it.page.bismillah!=null) listOf(Clip(AudioRef(1,1),it.id,false),own) else listOf(own)
         }
         at=0
     }
@@ -341,10 +336,8 @@ private fun printed(ayahs:List<PageAyah>, lit:Int, number:Color, glow:Color)=bui
         if(i>0) append(' ')
         pushStringAnnotation("ayah",ayah.id.toString())
         if(ayah.id==lit) pushStyle(SpanStyle(background=glow))
-        append(ayah.text)
-        // A no-break space keeps the number on the same line as the ayah's last word.
-        append('\u00A0')
-        withStyle(SpanStyle(color=number)) { append("\u06DD"+arabicNumber(ayah.ayah)) }
+        append(ayah.page.text)
+        ayahEnd(ayah.page,number)
         if(ayah.id==lit) pop()
         pop()
     }
@@ -373,21 +366,21 @@ private fun Shelf.ParahPage(page:List<PageAyah>, lit:Int, reciting:Boolean, onPi
     val glow=GREEN.copy(alpha=.28f)
     val density=LocalDensity.current
     val measurer=rememberTextMeasurer(0)
-    fun style(sp:Float,leading:Float,align:TextAlign=TextAlign.Justify)=TextStyle(color=ink,fontFamily=QuranFont,fontSize=sp.sp,
-        lineHeight=(sp*leading).sp,textAlign=align,textDirection=TextDirection.Rtl,lineBreak=LineBreak.Paragraph)
+    fun style(sp:Float,leading:Float,align:TextAlign=TextAlign.Justify)=quranStyle(sp,leading)
+        .copy(color=ink,textAlign=align,lineBreak=LineBreak.Paragraph)
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=12.dp)) {
         val width=constraints.maxWidth
         val room=constraints.maxHeight
         val large=largePages
         // The largest text that still shows the whole page.
-        val sp=if(large) (23+size*3).toFloat() else remember(stretches,width,room,density) {
+        val sp=if(large) quranSize else remember(stretches,width,room,density) {
             fun height(half:Int):Float {
                 val body=style(half/2f,PAGE_LEADING)
                 val line=Constraints(maxWidth=width)
                 return with(density) { (PAGE_PAD*2).toPx() }+stretches.sumOf { s ->
                     var total=measurer.measure(printed(s.ayahs,0,number,glow),body,constraints=line).size.height.toDouble()
                     if(s.opens) total+=with(density) { BANNER.toPx() }
-                    s.ayahs.first().bismillah?.let { total+=measurer.measure(AnnotatedString(it),body,constraints=line).size.height }
+                    s.ayahs.first().page.bismillah?.let { total+=measurer.measure(AnnotatedString(it),body,constraints=line).size.height }
                     if(s.closes) total+=with(density) { SURAH_END.toPx() }
                     total
                 }.toFloat()
@@ -405,7 +398,7 @@ private fun Shelf.ParahPage(page:List<PageAyah>, lit:Int, reciting:Boolean, onPi
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical=PAGE_PAD)) {
             stretches.forEach { s -> key(s.surah.id) {
                 if(s.opens) SurahBanner(s.surah)
-                s.ayahs.first().bismillah?.let { BasicText(it,Modifier.fillMaxWidth(),style=style(sp,leading,TextAlign.Center)) }
+                s.ayahs.first().page.bismillah?.let { BasicText(it,Modifier.fillMaxWidth(),style=style(sp,leading,TextAlign.Center)) }
                 val own=lit.takeIf { id -> s.ayahs.any { it.id==id } } ?: 0
                 val text=remember(s,number) { printed(s.ayahs,0,number,glow) }
                 var placed by remember { mutableStateOf<TextLayoutResult?>(null) }

@@ -16,7 +16,7 @@ internal data class Surah(val id: Int, val name: String, val ar: String, val sta
     fun title(lang: Lang) = "$id. " + if (lang.rtl) ar else name
 }
 internal data class Verse(val id: Int, val surah: Int, val ayah: Int, val juz: Int,
-                          val ar: String, val translation: String, val note: String) {
+                          val ar: String, val translation: String, val note: String, val page: QuranReading.Printed) {
     val ref get() = "$surah:$ayah"
 }
 internal data class AudioRef(val surah:Int,val ayah:Int)
@@ -77,10 +77,12 @@ internal class Library private constructor(private val db: SQLiteDatabase, priva
     fun ref(id: Int) = chapter(id).let { "${it.id}:${id-it.start+1}" }
     fun findVerse(s: Int, a: Int) = chapters.getOrNull(s-1)?.let { if (a in 1..it.count) it.start+a-1 else null }
 
-    // Unmodified Tanzil translation, in original Surah|Ayah|Text format.
+    // Unmodified texts, in Tanzil's Surah|Ayah|Text format.
     // Verify every verse against the existing Quran database before displaying it.
-    private val jalandhry by lazy {
-        context.assets.open("ur.jalandhry.txt").bufferedReader(Charsets.UTF_8).useLines { lines ->
+    private val jalandhry by lazy { perAyah("ur.jalandhry.txt") }
+    private val indoPakText by lazy { perAyah("quran-indopak.txt") }
+    private fun perAyah(asset:String): List<String> =
+        context.assets.open(asset).bufferedReader(Charsets.UTF_8).useLines { lines ->
             buildList {
                 lines.filter { it.firstOrNull()?.isDigit()==true }.forEach { line ->
                     val fields=line.split('|',limit=3)
@@ -91,7 +93,6 @@ internal class Library private constructor(private val db: SQLiteDatabase, priva
                 require(size==QuranReading.LAST)
             }
         }
-    }
 
     // The source of Yusuf Ali's translation drops the first of the letters that open 12 surahs: "L. M" for "A. L. M".
     private val yusuf = "CASE WHEN yusuf LIKE 'L. %' THEN 'A. '||yusuf ELSE yusuf END"
@@ -104,7 +105,8 @@ internal class Library private constructor(private val db: SQLiteDatabase, priva
         else -> null
     }
     fun verses(c: Surah, tr: Int): List<Verse> = verses(c.start, c.start+c.count-1, tr)
-    fun verses(start: Int, end: Int, tr: Int): List<Verse> {
+    /** [indoPak] chooses the script of [Verse.page]. [Verse.ar] is always Tanzil's text. */
+    fun verses(start: Int, end: Int, tr: Int, indoPak: Boolean = false): List<Verse> {
         require(start in 1..6236 && end in start..6236)
         val column = columns[tr]
         val extra = extra(tr)
@@ -112,8 +114,11 @@ internal class Library private constructor(private val db: SQLiteDatabase, priva
         return rows("SELECT id,surah,ayah,juz,ar,$column,$note FROM verse WHERE id BETWEEN ? AND ? ORDER BY id",
             start.toString(), end.toString()) {
             val id=getInt(0)
-            Verse(id,getInt(1),getInt(2),getInt(3),getString(4),
-                extra?.get(id-1) ?: getString(5),getString(6))
+            val surah=getInt(1)
+            val ayah=getInt(2)
+            Verse(id,surah,ayah,getInt(3),getString(4),extra?.get(id-1) ?: getString(5),getString(6),
+                if(indoPak) QuranReading.indoPak(surah,ayah,indoPakText[id-1],indoPakText[0])
+                else QuranReading.madinah(surah,ayah,getString(4)))
         }
     }
 

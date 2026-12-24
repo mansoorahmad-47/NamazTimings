@@ -33,6 +33,8 @@ import java.time.LocalDate
 
 internal fun Lang.l(en: String, ur: String) = if (rtl) ur else en
 internal val QuranFont = FontFamily(Font(R.font.amiriquran))
+/** The King Fahd Complex made this font for its IndoPak text, which stores most signs under codes of its own. */
+internal val IndoPakFont = FontFamily(Font(R.font.kfgqpc_nastaleeq))
 internal val Nastaliq = FontFamily(Font(R.font.nasta))
 
 internal class Shelf(val db: Library, val prefs: SharedPreferences, val lang: Lang) {
@@ -72,6 +74,11 @@ internal class Shelf(val db: Library, val prefs: SharedPreferences, val lang: La
     // Kept on this phone only: older versions refuse a Drive backup with a record they don't know.
     private var pageViewState by mutableStateOf(prefs.getBoolean("quranPages",false))
     private var largePagesState by mutableStateOf(prefs.getBoolean("quranPagesLarge",false))
+    private var indoPakState by mutableStateOf(prefs.getBoolean("quranIndoPak",false))
+    /** Whether the Quran is written in the IndoPak script instead of the Madinah one. */
+    var indoPak:Boolean
+        get()=indoPakState
+        set(value) { indoPakState=value; prefs.edit().putBoolean("quranIndoPak",value).apply() }
     /** Whether Quran reading resumes in the 15-page view. */
     var pageView:Boolean
         get()=pageViewState
@@ -520,10 +527,14 @@ private fun Shelf.ReadingSettings(backup:()->Unit, go:(String)->Unit) {
         LibraryRow(l("Offline downloads","آف لائن ڈاؤن لوڈ"),
             l("Translation, Tafseer and audio","ترجمہ، تفسیر اور آڈیو"),R.drawable.ic_down) {offlineAudio=true}
         if(offlineAudio) OfflineAudioDialog(1,QuranReading.LAST,l("Entire Quran","مکمل قرآن")) {offlineAudio=false}
+        Text(l("Quran script","قرآن کا رسم الخط"),fontWeight=FontWeight.Bold)
+        ChoiceRow(listOf(l("Madinah","مدنی"),l("IndoPak","انڈو پاک")),if(indoPak) 1 else 0) { indoPak=it==1 }
         Text(l("Text size","تحریر کا سائز"),fontWeight=FontWeight.Bold)
         Slider(size.toFloat(),{set("size",it.toInt())},valueRange=0f..4f,steps=3)
-        Text("القرآن الكريم",Modifier.fillMaxWidth(),fontFamily=QuranFont,fontSize=(22+size*3).sp,
-            lineHeight=(48+size*5).sp,textAlign=TextAlign.Center)
+        val sample by produceState("",indoPak) {
+            value=withContext(Dispatchers.IO) { db.verses(1,1,0,indoPak).single().page.text }
+        }
+        Text(sample,Modifier.fillMaxWidth(),textAlign=TextAlign.Center,style=LocalTextStyle.current.merge(quranStyle(quranSize,2.35f)))
         ChoiceRow(listOf("نسخ","نستعلیق"),get("nastaliq")){set("nastaliq",it)}
         Text("اردو ترجمہ اور تفسیر",Modifier.fillMaxWidth(),fontFamily=urFont,fontSize=(15+size*2).sp,
             lineHeight=44.sp,textAlign=TextAlign.Center)
@@ -539,12 +550,16 @@ private fun Shelf.ReadingSettings(backup:()->Unit, go:(String)->Unit) {
 @Composable
 private fun Shelf.Sources() {
     val context=LocalContext.current
-    val credits=remember { context.assets.open("licenses/tanzil.txt").bufferedReader().use { it.readText() } }
+    val credits=remember { listOf("tanzil","kfgqpc_nastaleeq").joinToString("\n\n") { name ->
+        context.assets.open("licenses/$name.txt").bufferedReader().use { it.readText() }
+    } }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom=36.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(l("Translations and commentaries are the authors’ interpretations. Hadith numbers follow the listed editions. For a ruling, consult a qualified scholar.",
             "ترجمہ اور تفسیر مصنفین کی تشریح ہے۔ احادیث کے نمبر درج شدہ نسخوں کے مطابق ہیں۔ شرعی مسئلے میں مستند عالم سے رجوع کریں۔"))
         listOf(
             "Tanzil Project · Uthmani 1.1" to "https://tanzil.net/",
+            "King Fahd Quran Complex · IndoPak text and font" to "https://qurancomplex.gov.sa/",
+            "IndoPak word spacing · Quran.com" to "https://quran.com/",
             "Tanzil · Jalandhry & Saheeh International (non-commercial)" to "https://tanzil.net/trans/",
             "Quran JSON · CC BY-SA 4.0 · Kanzul Iman, Mahmud ul Hasan, Pickthall, Yusuf Ali" to "https://quran-json.risanb.com/",
             "QuranEnc · Rowwad Translation Center 1.0.22 (text & audio)" to "https://quranenc.com/en/browse/english_rwwad/",

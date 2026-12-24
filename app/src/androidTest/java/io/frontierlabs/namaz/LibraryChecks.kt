@@ -93,6 +93,10 @@ class LibraryChecks : Instrumentation() {
             val quran=MessageDigest.getInstance("SHA-256")
             for (chapter in db.chapters) db.verses(chapter,0).forEach { quran.update("${it.surah}|${it.ayah}|${it.ar}\n".toByteArray()) }
             check(quran.digest().joinToString("") { "%02x".format(it) }=="9cf746b2c7501b4497d5db95589b99feab1e641a04bf1856c55a74cba39ecbf3")
+            // The same for the King Fahd Complex's IndoPak text, which tools/build_indopak.py checks against its original.
+            val indoPak=MessageDigest.getInstance("SHA-256")
+            db.verses(1,QuranReading.LAST,0,indoPak=true).forEach { indoPak.update("${it.surah}|${it.ayah}|${it.page.text} ${it.page.end}\n".toByteArray()) }
+            check(indoPak.digest().joinToString("") { "%02x".format(it) }=="c72a97900a0a94cb1865ff508fef721e9efe96a71837b044e4b2e5efdc79f692")
             val hamza=db.findVerse(2,72)!!
             check("\u0631\u064E\u0670\u0621\u0652" in QuranReading.forDisplay(db.verses(hamza,hamza,0).single().ar))
             check(db.verses(1,QuranReading.LAST,5).none { it.translation.startsWith("L. ") })

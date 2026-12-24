@@ -117,6 +117,12 @@ on.
 Choose a language, translator, translation audio and Tafseer. Switching the
 Tafseer language recalls the translator selected for that language.
 
+**Quran script.** Reading settings also offers two scripts for the Arabic:
+Madinah, the default, and IndoPak, as printed in Pakistan and India. IndoPak
+ayahs keep their own pause signs and mark each ruku and sajdah on the ayah
+number. Recitation, bookmarks, progress and the fifteen pages work the same in
+both. The choice stays on this phone and isn’t part of the backup.
+
 The app offers seven Urdu and six English translations. Four in each language
 are bundled. The Taqi Usmani editions, Maududi, Muhammad Karam Shah and
 Saheeh International download on request. The source list includes
@@ -425,6 +431,13 @@ waqf signs just above the end of their word, as in the printed Madinah mushaf.
 Do not replace it with the upstream file: run `node tools/build_quran_font.js`
 on that file instead.
 
+The IndoPak script is the [King Fahd Complex’s](https://qurancomplex.gov.sa/)
+own text, `quran-indopak.txt`, with the font made for it, `kfgqpc_nastaleeq.ttf`.
+Most of its signs have no standard code, so neither works without the other. The
+font’s [terms](app/src/main/assets/licenses/kfgqpc_nastaleeq.txt) allow free use
+and distribution but not selling or changing it. Run `python tools/build_indopak.py`
+to rebuild both and check the text against the Complex’s document.
+
 The bundled `recitations.bin` holds the moment each ayah begins in the full
 recordings of all 18 reciters. The timings come from
 [MP3Quran](https://www.mp3quran.net/) and, for Abdul Basit’s Murattal,
@@ -469,7 +482,7 @@ app/src/main/java/io/frontierlabs/namaz/
   UpdateReceiver.kt     the daily new-version check
   SelfUpdate.kt         download and install updates in-app
   DriveBackup.kt        optional progress backup to the user's Google Drive
-tests/Test.kt           364 tests, runnable on a plain JVM
+tests/Test.kt           368 tests, runnable on a plain JVM
 ```
 
 **Releasing a new version.** Bump `versionCode` and `versionName` in

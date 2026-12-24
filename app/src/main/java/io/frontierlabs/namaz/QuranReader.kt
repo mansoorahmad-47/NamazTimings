@@ -8,10 +8,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.frontierlabs.namaz.core.Lang
@@ -30,17 +36,37 @@ internal fun Shelf.Star(id: Int) {
 }
 
 @Composable
-internal fun Shelf.Script(text:String, arabic:Boolean=false, urdu:Boolean=false,
-    leading:Double=if(arabic || urdu) 2.12 else 1.55, centered:Boolean=false) {
+internal fun Shelf.Script(text:String, arabic:Boolean=false, urdu:Boolean=false) {
     val rtl=arabic || urdu
+    val leading=if(rtl) 2.12 else 1.55
     val scale=if (arabic) 23+size*3 else 14+size*2
     Text(text,Modifier.fillMaxWidth(),fontFamily=when {
         arabic -> QuranFont
         urdu -> urFont
         else -> Sans
     },fontSize=scale.sp,lineHeight=(scale*leading).sp,
-        textAlign=if(centered) TextAlign.Center else if(rtl) TextAlign.Right else TextAlign.Left,
+        textAlign=if(rtl) TextAlign.Right else TextAlign.Left,
         style=LocalTextStyle.current.copy(textDirection=if(rtl) TextDirection.Rtl else TextDirection.Ltr))
+}
+
+/** IndoPak letters are smaller than Madinah ones of the same size. This makes them match. */
+private const val INDOPAK_SCALE=1.12f
+internal val Shelf.quranSize get()=(23+size*3).toFloat()
+
+/** Quran text in the chosen script. [sp] and [leading] take the same room in both. */
+internal fun Shelf.quranStyle(sp:Float, leading:Float)=TextStyle(fontFamily=if(indoPak) IndoPakFont else QuranFont,
+    fontSize=(if(indoPak) sp*INDOPAK_SCALE else sp).sp,lineHeight=(sp*leading).sp,textDirection=TextDirection.Rtl)
+
+/** Waqf signs stack above the harakat, so ayahs need more room than other Arabic. */
+@Composable
+private fun Shelf.QuranText(text:AnnotatedString, align:TextAlign=TextAlign.Right) {
+    Text(text,Modifier.fillMaxWidth(),textAlign=align,style=LocalTextStyle.current.merge(quranStyle(quranSize,2.35f)))
+}
+
+/** The number that closes an ayah. A no-break space keeps it on the same line as the last word. */
+internal fun AnnotatedString.Builder.ayahEnd(page:QuranReading.Printed, color:Color) {
+    append('\u00A0')
+    withStyle(SpanStyle(color=color)) { append(page.end) }
 }
 
 /** Opens a surah inside a Para. Fixed heights let the 15-page view measure its pages. */
@@ -124,7 +150,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
     var problem by remember { mutableStateOf(false) }
     var speechProblem by remember { mutableStateOf(false) }
     var offlineAudio by remember { mutableStateOf(false) }
-    var list by remember(passage,tr) { mutableStateOf<List<Verse>>(emptyList()) }
+    var list by remember(passage,tr,indoPak) { mutableStateOf<List<Verse>>(emptyList()) }
     var openNote by rememberSaveable(passage,source) { mutableIntStateOf(0) }
     val noteChapter=abs(openNote).takeIf { it in passage.start..passage.end }?.let(db::chapter)
     var explanations by remember(source,noteChapter?.id) { mutableStateOf<Map<Int,String>?>(null) }
@@ -141,7 +167,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
         leftUnread=unread
     }
 
-    LaunchedEffect(passage,tr,retry) {
+    LaunchedEffect(passage,tr,indoPak,retry) {
         problem=false
         playback=null
         continuous=false
@@ -150,7 +176,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                 val start=if(preview) safeInitial else passage.start
                 val end=if(preview) safeInitial else passage.end
                 if(tr in LibraryMedia.editions) LibraryMedia.translation(context,db,tr)
-                db.verses(start,end,tr).also { check(it.size==end-start+1) }
+                db.verses(start,end,tr,indoPak).also { check(it.size==end-start+1) }
             }
         } catch(e:CancellationException){ throw e } catch(_:Exception){ problem=true }
     }
@@ -319,10 +345,12 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
             else -> l("Urdu translation only · Synthetic voice","صرف اردو ترجمہ · مصنوعی آواز")
         },fontSize=12.sp,color=if(playing) GREEN else MUTED,modifier=Modifier.padding(bottom=5.dp))
     }
+    val textSite=if(indoPak) "qurancomplex.gov.sa" else "tanzil.net"
+    val textSource="https://$textSite/"
     if(info) AlertDialog(onDismissRequest={info=false},title={Text(l("Reading sources","ماخذ"))},
         text={Column {
-            Text("Tanzil Project · Uthmani 1.1")
-            TextButton(onClick={browser.visit("https://tanzil.net/")}) {Text("tanzil.net ↗")}
+            Text(if(indoPak) "King Fahd Glorious Quran Printing Complex · IndoPak" else "Tanzil Project · Uthmani 1.1")
+            TextButton(onClick={browser.visit(textSource)}) {Text(textSite+" ↗")}
             Text(qari.provider.label+" · "+qari.label(lang))
             if(study) {
                 Text(translations[tr])
@@ -379,10 +407,13 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                         }
                         Star(v.id)
                     }
-                    val (bismillah,ayah)=QuranReading.opening(v.surah,v.ayah,v.ar)
-                    if(bismillah!=null) Script(bismillah,arabic=true,leading=2.35,centered=true)
-                    // Waqf signs stack above the harakat, so ayahs need more room than other Arabic.
-                    Script(QuranReading.forDisplay(ayah),arabic=true,leading=2.35)
+                    v.page.bismillah?.let { QuranText(AnnotatedString(it),TextAlign.Center) }
+                    val number=GOLD
+                    QuranText(remember(v.page,number) { buildAnnotatedString {
+                        append(v.page.text)
+                        // IndoPak ayahs carry their last pause sign, ruku and sajdah on the number.
+                        if(indoPak) ayahEnd(v.page,number)
+                    } })
                     if(!study && selected==v.id && playback==null) {
                         val read=get("read."+v.id)==1
                         TextButton(onClick={
@@ -459,7 +490,9 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                     } else Text(l("End of the Quran","قرآن مکمل"),color=GREEN,fontWeight=FontWeight.SemiBold)
                 }
             }
-            TextButton(onClick={browser.visit("https://tanzil.net/")}) {Text("Tanzil Project · tanzil.net ↗",color=MUTED)}
+            TextButton(onClick={browser.visit(textSource)}) {
+                Text((if(indoPak) "King Fahd Quran Complex" else "Tanzil Project")+" · $textSite ↗",color=MUTED)
+            }
             if(!preview) Spacer(Modifier.fillParentMaxHeight(.65f))
         }
         }

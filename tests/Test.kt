@@ -994,6 +994,22 @@ fun main() {
         check("hamza after dagger alef is drawn as a letter", QuranReading.forDisplay("\u0631\u064E\u0670\u0654\u0652\u062A")=="\u0631\u064E\u0670\u0621\u0652\u062A")
         check("other hamzas stay on their letters", "\u0644\u0652\u0640\u064E\u0654\u0627 \u0640\u0670\u0653\u0650\u0654".let { QuranReading.forDisplay(it)==it })
         check("rub and sajdah marks keep their spaces", "\u06DE \u0628 \u06E9".let { QuranReading.forDisplay(it)==it })
+        check("a Madinah ayah closes with its number", QuranReading.madinah(2,286,"\u0628 \u06DA")==
+            QuranReading.Printed(null,"\u0628\u06DA","\u06DD\u0662\u0668\u0666"))
+        // Run from the project folder: this reads the IndoPak text that ships with the app.
+        val indoPak=java.io.File("app/src/main/assets/quran-indopak.txt").readLines().filter { it.first().isDigit() }
+        val printed=indoPak.map { line -> line.split('|',limit=3).let { (s,a,t) ->
+            Triple(s.toInt(),a.toInt(),QuranReading.indoPak(s.toInt(),a.toInt(),t,indoPak[0].substringAfterLast('|'))) } }
+        check("the IndoPak text is the verified one", java.security.MessageDigest.getInstance("SHA-256")
+            .digest(indoPak.joinToString("") { it+"\n" }.toByteArray()).joinToString("") { "%02x".format(it) }==
+            "c72a97900a0a94cb1865ff508fef721e9efe96a71837b044e4b2e5efdc79f692")
+        check("every IndoPak ayah closes with its own number", printed.size==QuranReading.LAST && printed.all { (_,a,page) ->
+            page.end.takeWhile { it in '\u0660'..'\u0669' }.map { it-'\u0660' }.joinToString("")==a.toString() &&
+            page.end.dropWhile { it in '\u0660'..'\u0669' }.all { it in '\uFD50'..'\uFDFF' } &&
+            page.text.isNotBlank() && page.text.none { it in '\u0660'..'\u0669' || it=='\u00A0' } })
+        check("IndoPak surahs open with Al-Faatiha's Bismillah", printed[0].third.bismillah==null &&
+            printed.all { (s,a,page) -> page.bismillah==if(a==1 && QuranReading.hasBismillah(s)) printed[0].third.text else null } &&
+            printed.count { it.third.bismillah!=null }==112)
         check("no narrator replaces a mismatched text", (0..7).all {
             !QuranReading.downloadableVoice(QuranReading.translationVoice(it))
         })
