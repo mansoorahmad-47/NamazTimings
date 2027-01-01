@@ -235,10 +235,21 @@ internal fun LibraryScreen(prefs: SharedPreferences, lang: Lang, quran: Boolean,
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min=62.dp),verticalAlignment=Alignment.CenterVertically) {
             if (stack.size>1) IconButton(onClick=::back) { Glyph(R.drawable.ic_left,20,GREEN,s.close) }
-            if(page=="readpara" || page=="pages") ViewMenu(listOf(lang.l("Normal para","عام انداز"),lang.l("Pages","صفحات")),
-                if(page=="pages") 1 else 0,lang.l("Change view","انداز بدلیں"),Modifier.weight(1f)) {
-                // Leaving a view stops its recitation: the two play different recordings.
-                swap((if(it==1) "pages:" else "readpara:")+shelf.place())
+            // The same ayah can be read in its surah, in its Para, or on its printed page.
+            val views=when(page) {
+                "read","readpara","pages" -> listOf("read","readpara","pages")
+                "study","studypara" -> listOf("study","studypara")
+                else -> emptyList()
+            }
+            if(views.isNotEmpty()) ViewMenu(views.map { when(it) {
+                "read" -> lang.l("Surah","سورت")
+                "readpara" -> lang.l("Para","پارہ")
+                "study" -> lang.l("Surah study","سورت کا مطالعہ")
+                "studypara" -> lang.l("Para study","پارے کا مطالعہ")
+                else -> lang.l("Pages","صفحات")
+            } },views.indexOf(page),lang.l("Change view","انداز بدلیں"),Modifier.weight(1f)) {
+                // Leaving a view stops its recitation.
+                swap(views[it]+":"+shelf.place())
             } else Heading(title,Modifier.weight(1f),if (stack.size==1) 27 else 20)
             if (page!="search" && page!="settings") IconButton(onClick={go("search")}) {
                 Glyph(R.drawable.ic_search,21,GREEN,lang.l("Search","تلاش"))
@@ -464,7 +475,7 @@ private fun Shelf.scriptChanges(route:String, cursor:String, open:(Int)->Unit):I
 private fun passageName(s:String)=Deen.fold(s).replace(Regex("[^\\p{L}0-9]"),"")
     .replace(Regex("([aeiou])\\1"),"$1").replace("ah$".toRegex(),"a")
 
-/** Stands in for the title of an open Para: ayah by ayah, or as pages. One line, so pages keep their height. */
+/** Stands in for the title of an open surah or Para, and switches between them. One line, so pages keep their height. */
 @Composable
 private fun ViewMenu(views:List<String>, current:Int, action:String, modifier:Modifier, select:(Int)->Unit) {
     var expanded by remember {mutableStateOf(false)}

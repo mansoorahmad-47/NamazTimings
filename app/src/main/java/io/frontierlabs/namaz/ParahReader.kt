@@ -245,14 +245,24 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<Sheet>, ini
         }
     }
 
+    fun goTo(id:Int) {
+        silence()
+        // Restart the clock, so leaving this page doesn't count it as read.
+        openedAt=SystemClock.elapsedRealtime()
+        picked=id
+        set("reading",id)
+        scope.launch { pager.scrollToPage(pageOf(id)) }
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             val target=playing ?: if(picked>0) picked else pages[page].first
+            AyahSelector(passage,target,title,onChoose=::goTo)
             TextButton(modifier=Modifier.weight(1f),onClick={ if(playing!=null) stop() else recite(target) },
                 contentPadding=PaddingValues(horizontal=4.dp)) {
                 Glyph(if(playing!=null) R.drawable.ic_stop else R.drawable.ic_play,19)
                 Spacer(Modifier.width(6.dp))
-                Text((if(playing!=null && loading) l("Loading","لوڈ ہو رہا ہے") else if(playing!=null) l("Stop","روکیں") else l("Recite para","پارے کی تلاوت"))+" · "+db.ref(target),
+                Text((if(playing!=null && loading) l("Loading","لوڈ ہو رہا ہے") else if(playing!=null) l("Stop","روکیں") else l("Recite","تلاوت")),
                     fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             val sizeLabel=if(largePages) l("Show whole pages","پورا صفحہ دکھائیں") else l("Larger text","بڑی تحریر")

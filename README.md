@@ -111,10 +111,14 @@ or a saved copy, it plays the ayahs you have downloaded one by one. The screen
 stays on while it plays; leaving the app or locking the phone stops it. Turning
 a page counts its ayahs as read after ten seconds on it.
 
-While a Para is open for reading, tap Normal para or Pages at the top to
-change between the two. The other view opens at the same ayah. A recitation
-stops there, because the two views play different recordings; tap Recite to go
-on.
+**Moving around.** Tap Surah, Para or Pages at the top of an open passage to
+change between them. The other view opens at the same ayah. A recitation stops
+there; tap Recite to go on. Study has the same choice between Surah and Para.
+
+Tap Ayah beside Recite to choose where to start: pick a number, or type one such
+as 25 or 2:255. In a Surah or Para, drag the handle at the edge to move through
+the whole passage. The ayah reached shows beside it, also while you swipe. Ayahs
+skipped with the handle or the selector don’t count as read.
 
 **Reading settings.** Open the Quran gear or Settings → Reading settings.
 Choose a language, translator, translation audio and Tafseer. Switching the
@@ -481,6 +485,7 @@ app/src/main/java/io/frontierlabs/namaz/
   core/Strings.kt       English and Urdu text, city, month and weekday names
   core/Alerts.kt        which notification fires when, and when to stay quiet
   core/PrintedPages.kt  the pages and lines of printed Qurans
+  core/AyahChoice.kt    finds an ayah inside the open Surah or Para
   core/FullRecitation.kt when each ayah begins in the full-Surah recordings
   core/Hijri.kt         Islamic calendar conversion, month shape and occasions
   core/UpdateCheck.kt   update JSON parsing and the prompt decision
@@ -496,7 +501,7 @@ app/src/main/java/io/frontierlabs/namaz/
   UpdateReceiver.kt     the daily new-version check
   SelfUpdate.kt         download and install updates in-app
   DriveBackup.kt        optional progress backup to the user's Google Drive
-tests/Test.kt           375 tests, runnable on a plain JVM
+tests/Test.kt           384 tests, runnable on a plain JVM
 ```
 
 **Releasing a new version.** Bump `versionCode` and `versionName` in

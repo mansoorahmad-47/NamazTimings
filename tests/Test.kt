@@ -904,6 +904,20 @@ fun main() {
         val middle=QuranReading.passage(starts,300)
         val last=QuranReading.passage(starts,6236)
         check("first passage bounds and next start", first.start==1 && first.end==7 && first.nextStart==8)
+        // Ayahs 1 to 7 are surah 1, and the second passage holds surah 2 from 1 to 30 and surah 3 from 1 to 12.
+        val choices=AyahChoice.sections(listOf(1,8,38,90),QuranReading.Passage(1,8,49,50))
+        fun chosen(query:String)=AyahChoice.find(choices,query).flatMap { s -> s.ayahs.map { "${s.surah}:${it-s.first+1}" } }
+        check("the ayah choice holds the passage surah by surah", choices.map { Triple(it.surah,it.ayahs.first(),it.ayahs.last()) }==listOf(Triple(2,8,37),Triple(3,38,49)))
+        check("an empty search offers every ayah", chosen("").size==42 && chosen("  ").size==42)
+        check("an ayah number comes before longer ones", chosen("12").first()=="2:12" && chosen("3").take(2)==listOf("2:3","2:30") && "3:3" in chosen("3"))
+        check("a surah and ayah find one place", listOf("3:12","3.12","3 12","\u06F3:\u06F1\u06F2","\u0663:\u0661\u0662").all { chosen(it)==listOf("3:12") })
+        check("a surah alone offers its ayahs", chosen("3:").size==12 && chosen("3:").first()=="3:1")
+        check("an ayah outside the passage isn't offered", listOf("31","1:1","3:13","abc","1:2:3").all { chosen(it).isEmpty() })
+        fun named(query:String, current:Int=8)=AyahChoice.exact(choices,query,current)
+        check("Go opens only the ayah that was named", named("25")==32 && named("3:12")==49 && named("3:1")==38 && named("")==null)
+        check("a number in two surahs means the one being read", named("5")==12 && named("5",40)==42)
+        check("Go does not guess", named("4:1")==null && named("3:")==null && AyahChoice.exact(AyahChoice.sections(listOf(1,8,300),
+            QuranReading.Passage(2,149,259,260)),"25",200)==null)
         check("resume inside passage", middle.start==150 && middle.end==399 && middle.indexOf(300)==150)
         check("last passage cannot advance beyond Quran", last.end==6236 && last.nextStart==null)
         check("forward scroll marks only traversed verses", QuranReading.passed(middle,3,7).toList()==listOf(153,154,155,156))

@@ -161,6 +161,8 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
     var unmarked by rememberSaveable(passage) { mutableStateOf(unreadIn(passage)) }
     val first=if(preview) 0 else passage.indexOf(safeInitial)
     val state=rememberLazyListState(first)
+    /** True while the scrollbar or the ayah selector moves the list. Ayahs skipped that way don't count as read. */
+    var seeking by remember { mutableStateOf(false) }
     val unread=unmarked
     SideEffect {
         // A list still gliding after a fling has not selected the ayah it shows yet.
@@ -202,17 +204,17 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
             snapshotFlow {
                 val info=state.layoutInfo
                 if(info.totalItemsCount<list.size+1) null
-                else state.firstVisibleItemIndex to state.isScrollInProgress
+                else Triple(state.firstVisibleItemIndex,state.isScrollInProgress,seeking)
             }.collect { observation ->
-                val (idx,moving)=observation ?: return@collect
+                val (idx,moving,skipping)=observation ?: return@collect
                 // A visible footer doesn't imply that the last few ayahs were read.
                 val position=idx.coerceIn(0,list.size)
                 val earlier=previous
                 if(playback==null) {
-                    if(earlier!=null && position>earlier && moving) {
+                    if(earlier!=null && position>earlier && moving && !skipping) {
                         record(QuranReading.passed(passage,earlier,position).filter { it !in unmarked })
                     }
-                    if(!moving) {
+                    if(!moving && !skipping) {
                         val visible=state.layoutInfo.visibleItemsInfo.filter { it.index<list.size }
                         if(visible.none { list[it.index].id==selected }) {
                             val firstVisible=visible.firstOrNull { it.offset+it.size/2>0 } ?: visible.firstOrNull()
@@ -249,6 +251,15 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
         playback=v
         problem=false
         speechProblem=false
+    }
+    /** Chooses an ayah away from the ones on screen, and stops a recitation that would scroll back from it. */
+    fun goTo(id:Int) {
+        playback=null
+        continuous=false
+        selected=id
+        set(cursor,id)
+        seeking=true
+        scope.launch { try { state.scrollToItem(passage.indexOf(id)) } finally { seeking=false } }
     }
     fun playTranslation(v:Verse) {
         if(playback==v && voice==ayahVoice) {
@@ -289,7 +300,8 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                     selected=list[index+1].id
                     set(cursor,selected)
                     playback=list[index+1]
-                    scope.launch {state.scrollToItem(index+1)}
+                    // Follow the reciter, unless the reader has moved away to look at another ayah.
+                    if(state.layoutInfo.visibleItemsInfo.any { it.index==index }) scope.launch {state.scrollToItem(index+1)}
                 } else continuous=false
             }
         }
@@ -316,7 +328,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
         val arabic=playback!=null && QuranReading.isRecitation(voice)
         val translating=playback!=null && voice==ayahVoice
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Text(target.ref,color=GOLD,fontWeight=FontWeight.Bold,fontFamily=Sans)
+            AyahSelector(passage,target.id,if(para) title else if(lang.rtl) chapter.ar else chapter.name,study,::goTo)
             TextButton(modifier=Modifier.weight(1f),onClick={
                 if(arabic) {playback=null; continuous=false} else start(target,qari.id,true)
             },contentPadding=PaddingValues(horizontal=4.dp)) {
@@ -377,6 +389,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
     if(list.isEmpty() && !problem) LinearProgressIndicator(Modifier.fillMaxWidth())
     // Do not measure the footer alone while loading. Compose would clamp the saved ayah to zero.
     if(list.isNotEmpty()) {
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(),state=state,verticalArrangement=Arrangement.spacedBy(12.dp),
         contentPadding=PaddingValues(top=6.dp,bottom=32.dp)) {
         items(list,key={v->v.id}) { v ->
@@ -495,6 +508,17 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                 Text((if(indoPak) "King Fahd Quran Complex" else "Tanzil Project")+" · $textSite ↗",color=MUTED)
             }
             if(!preview) Spacer(Modifier.fillParentMaxHeight(.65f))
+        }
+        }
+        // It stands in the margin beside the ayahs.
+        if(!preview) AyahScrollbar(state,passage,Modifier.align(Alignment.CenterEnd).offset(x=16.dp).fillMaxHeight().width(36.dp),
+            onSeek={seeking=true}) { id ->
+            // While an ayah plays, looking around must not change which one is playing.
+            if(playback==null) {
+                selected=id
+                set(cursor,id)
+            }
+            seeking=false
         }
         }
     }
