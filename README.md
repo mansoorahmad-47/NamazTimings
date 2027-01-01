@@ -95,11 +95,14 @@ Tap an ayah that shows Read ✓ to unmark it. Reset at the top of a Surah or
 Para clears all its read marks and returns to its first ayah. Bookmarks and
 the streak stay as they are.
 
-**15-page paras.** Choose 15 pages on the Quran tab to read each Para as
-fifteen pages of running ayahs, turned from right to left like a printed Quran.
-Pages break only between ayahs and are filled evenly, so they don’t match the
-page numbers of a printed edition. The text shrinks until the whole page fits
-the screen. Tap Aa for the size chosen in Reading settings and scroll instead.
+**Printed pages.** Choose Pages on the Quran tab to read each Para as the pages
+of a printed Quran, turned from right to left. Every page ends with an ayah. In
+the IndoPak script they are the pages of the 15-line Quran printed in Lahore:
+the same 15 lines, breaking at the same words, and usually 20 pages to a Para. In
+the Madinah script each page holds the same ayahs as in the Madinah Mushaf, but
+its lines break where they fit. The page number in print is shown above the text.
+The whole page fits the screen. Tap Aa for the size chosen in Reading settings
+and scroll instead.
 Recite plays from the chosen ayah to the end of the Para, highlights the current
 ayah and turns the pages. It streams the reciter’s full-Surah recordings, so
 there is no break between ayahs. What you hear is saved on the phone. To listen
@@ -108,7 +111,7 @@ or a saved copy, it plays the ayahs you have downloaded one by one. The screen
 stays on while it plays; leaving the app or locking the phone stops it. Turning
 a page counts its ayahs as read after ten seconds on it.
 
-While a Para is open for reading, tap Normal para or 15 pages at the top to
+While a Para is open for reading, tap Normal para or Pages at the top to
 change between the two. The other view opens at the same ayah. A recitation
 stops there, because the two views play different recordings; tap Recite to go
 on.
@@ -120,8 +123,10 @@ Tafseer language recalls the translator selected for that language.
 **Quran script.** Reading settings also offers two scripts for the Arabic:
 IndoPak, the default, as printed in Pakistan and India, and Madinah. IndoPak
 ayahs keep their own pause signs and mark each ruku and sajdah on the ayah
-number. Recitation, bookmarks, progress and the fifteen pages work the same in
-both. The choice stays on this phone and isn’t part of the backup.
+number. Seven Paras (4, 7, 11, 14, 20, 21 and 23) start at another ayah in IndoPak
+prints than in the Madinah Mushaf, and the app follows the chosen script.
+Recitation, bookmarks and progress work the same in both. The choice stays on
+this phone and isn’t part of the backup.
 
 The app offers seven Urdu and six English translations. Four in each language
 are bundled. The Taqi Usmani editions, Maududi, Muhammad Karam Shah and
@@ -442,6 +447,11 @@ font’s [terms](app/src/main/assets/licenses/kfgqpc_nastaleeq.txt) allow free u
 and distribution but not selling or changing it. Run `python tools/build_indopak.py`
 to rebuild both and check the text against the Complex’s document.
 
+`quran-pages.txt` holds the printed pages, built by `python tools/build_pages.py`. The
+15-line layout is [QUL’s](https://qul.tarteel.ai/), CC BY 4.0, read from Quran.com. It was
+compared with scans of the print line by line, and the script lists the 21 line breaks
+corrected since. It stops if the result is no longer the one that was compared.
+
 The bundled `recitations.bin` holds the moment each ayah begins in the full
 recordings of all 18 reciters. The timings come from
 [MP3Quran](https://www.mp3quran.net/) and, for Abdul Basit’s Murattal,
@@ -470,7 +480,7 @@ app/src/main/java/io/frontierlabs/namaz/
   core/Tracker.kt       prayer day, status, completion and streak rules
   core/Strings.kt       English and Urdu text, city, month and weekday names
   core/Alerts.kt        which notification fires when, and when to stay quiet
-  core/ParahPages.kt    divides a Para into fifteen even pages
+  core/PrintedPages.kt  the pages and lines of printed Qurans
   core/FullRecitation.kt when each ayah begins in the full-Surah recordings
   core/Hijri.kt         Islamic calendar conversion, month shape and occasions
   core/UpdateCheck.kt   update JSON parsing and the prompt decision
@@ -486,7 +496,7 @@ app/src/main/java/io/frontierlabs/namaz/
   UpdateReceiver.kt     the daily new-version check
   SelfUpdate.kt         download and install updates in-app
   DriveBackup.kt        optional progress backup to the user's Google Drive
-tests/Test.kt           368 tests, runnable on a plain JVM
+tests/Test.kt           375 tests, runnable on a plain JVM
 ```
 
 **Releasing a new version.** Bump `versionCode` and `versionName` in

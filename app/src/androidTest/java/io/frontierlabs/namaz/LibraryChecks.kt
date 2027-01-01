@@ -21,7 +21,7 @@ import android.content.Context
 import android.os.Bundle
 import io.frontierlabs.namaz.core.Backup
 import io.frontierlabs.namaz.core.Deen
-import io.frontierlabs.namaz.core.ParahPages
+import io.frontierlabs.namaz.core.PrintedPages
 import io.frontierlabs.namaz.core.QuranReading
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -106,8 +106,18 @@ class LibraryChecks : Instrumentation() {
                 check(verses.map { it.id } == (range.start..range.end).toList())
                 check(verses.all { it.juz==i+1 && it.translation.isNotBlank() })
                 check(range.nextStart==db.paras.getOrNull(i+1))
-                val starts=ParahPages.starts(verses.map { ParahPages.weight(it.ayah,QuranReading.opening(it.surah,it.ayah,it.ar).second) })
-                check(starts.size==ParahPages.COUNT && starts.first()==0 && starts.zipWithNext().all { (a,b)->a<b })
+            }
+            for (script in listOf(true,false)) {
+                val paras=if(script) db.print.paras else db.paras
+                for (start in paras) {
+                    val range=QuranReading.passage(paras,start)
+                    val ayahs=db.verses(range.start,range.end,0,script).map { PrintedPages.Ayah(it.id,it.surah,it.ayah,it.page) }
+                    val pages=db.print.pages(range.start,range.end,script)
+                    check(pages.first().start==range.start && pages.last().end==range.end && pages.size in 19..25)
+                    if(script) pages.forEach { p ->
+                        PrintedPages.rows(ayahs.subList(range.indexOf(p.start),range.indexOf(p.end)+1),p.lines!!)
+                    }
+                }
             }
             check(db.chapters.all { c ->
                 val (bismillah,ayah)=QuranReading.opening(c.id,1,db.verses(c.start,c.start,0).single().ar)

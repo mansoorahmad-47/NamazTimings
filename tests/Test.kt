@@ -959,17 +959,42 @@ fun main() {
         check("Al-Faatiha, At-Tawbah and later ayahs are not split", listOf(1 to 1,9 to 1,2 to 2).all { (s,a) ->
             "$bismillah \u0625\u0646".let { QuranReading.opening(s,a,it)==(null to it) } })
         check("only 112 surahs open with a separate Bismillah", (1..114).count(QuranReading::hasBismillah)==112)
-        check("harakat and waqf signs take no room on a page", ParahPages.weight(2,"\u0628\u064E\u06DB \u0641")==ParahPages.weight(2,"\u0628 \u0641") &&
-            ParahPages.weight(1,"\u0628")>ParahPages.weight(2,"\u0628"))
-        check("even ayahs fill fifteen even pages", ParahPages.starts(List(150){7})==List(15){it*10})
-        check("the smallest Para still has fifteen pages", ParahPages.starts(List(15){it+1})==List(15){it})
-        val uneven=List(200) { 20+it*37%190+if(it%60==0) 210 else 0 }
-        val cuts=ParahPages.starts(uneven)
-        val filled=cuts.mapIndexed { i,start -> uneven.subList(start,cuts.getOrElse(i+1){uneven.size}).sum() }
-        check("pages keep every ayah once and in order", cuts.size==15 && cuts.first()==0 && cuts.zipWithNext().all { (a,b)->a<b } &&
-            filled.sum()==uneven.sum())
-        check("no page is much fuller than another", filled.max()-filled.min()<=uneven.max(), filled)
-        // Run from the project folder: these read the timings that ship with the app.
+        // Run from the project folder: these read the pages, text and timings that ship with the app.
+        val print=java.io.File("app/src/main/assets/"+PrintedPages.ASSET).useLines { PrintedPages.read(it) }
+        val stored=java.io.File("app/src/main/assets/quran-indopak.txt").readLines().filter { it[0].isDigit() }.map { it.split('|') }
+        val ayahs=stored.mapIndexed { i,(s,a,text) ->
+            PrintedPages.Ayah(i+1,s.toInt(),a.toInt(),QuranReading.indoPak(s.toInt(),a.toInt(),text,stored[0][2])) }
+        fun ref(id:Int)=ayahs[id-1].let { "${it.surah}:${it.ayah}" }
+        for(indoPak in listOf(true,false)) {
+            val name=if(indoPak) "IndoPak" else "Madinah"
+            val all=print.pages(1,QuranReading.LAST,indoPak)
+            check("$name pages hold every ayah once and in order", all.first().start==1 && all.last().end==QuranReading.LAST &&
+                all.zipWithNext().all { (a,b)->a.end+1==b.start && a.number+1==b.number } && all.size==if(indoPak) 610 else 604)
+        }
+        check("IndoPak Paras begin with the words they are named after", listOf(4 to "3:92",7 to "5:83",11 to "9:94",14 to "15:2",
+            20 to "27:60",21 to "29:45",23 to "36:22",30 to "78:1").all { (para,ayah)->ref(print.paras[para-1])==ayah })
+        val paraPages=print.paras.indices.map { i -> print.pages(print.paras[i],(print.paras.getOrNull(i+1) ?: 6237)-1,true) }
+        check("an IndoPak Para never shares a page with another", paraPages.sumOf { it.size }==610 && paraPages.count { it.size==20 }==27)
+        check("a Madinah Para can begin inside a page", print.pages(386,390,false).single().let { it.start==386 && it.end==390 && it.number==62 })
+        check("pages carry the number printed on them", print.pages(1,1,true).single().number==2 &&
+            ayahs.first { it.surah==15 && it.ayah==19 }.let { print.pages(it.id,it.id,true).single().number==264 })
+        // Every line of every page, with the surah names and Bismillahs that share the fifteen lines.
+        val sheets=print.pages(1,QuranReading.LAST,true).associate { it.number to PrintedPages.rows(ayahs.subList(it.start-1,it.end),it.lines!!) }
+        check("every full IndoPak page has fifteen lines", sheets.filter { it.key in 4..610 }.all { it.value.size==15 },
+            sheets.filter { it.key in 4..610 && it.value.size!=15 }.keys)
+        val drawn=sheets.values.flatten()
+        check("every surah is named once, with its Bismillah", drawn.filterIsInstance<PrintedPages.Row.Title>().map { it.surah }==(1..114).toList() &&
+            drawn.count { it is PrintedPages.Row.Bismillah }==112)
+        val words=drawn.filterIsInstance<PrintedPages.Row.Line>().flatMap { it.words }
+        check("the lines spell out the whole Quran unchanged", words.groupBy { it.ayah }.let { all ->
+            ayahs.all { a -> all.getValue(a.id).joinToString(" ") { it.text }==stored[a.id-1][2] } })
+        val compared=java.security.MessageDigest.getInstance("SHA-256")
+        java.io.File("app/src/main/assets/"+PrintedPages.ASSET).readLines().filter { it[0]!='#' }.forEach { compared.update((it+"\n").toByteArray()) }
+        check("the pages are the ones compared with the print", compared.digest().joinToString("") { "%02x".format(it) }==
+            "b0cdb984702a6b916adb2f3893ab387cc0742020931fce201ed053f847761daa")
+        check("an ayah's number never starts a line", drawn.filterIsInstance<PrintedPages.Row.Line>().none { it.words.first().number })
+        check("lines break as in the printed copy", (sheets.getValue(264)[14] as PrintedPages.Row.Line).words.let { it.size==9 && it.last().number && ref(it.last().ayah)=="15:33" } &&
+            sheets.getValue(262).map { it::class.simpleName }.takeLast(3)==listOf("Title","Bismillah","Line"))
         val timings=java.io.File("app/src/main/assets/"+FullRecitation.ASSET).readBytes()
         val recordings=QuranReading.reciters.associate { it.id to FullRecitation.read(timings,it.id) }
         check("every reciter has full recordings", recordings.values.all { it!=null } && FullRecitation.read(timings,999)==null)

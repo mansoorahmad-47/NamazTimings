@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import io.frontierlabs.namaz.core.Deen
 import io.frontierlabs.namaz.core.Lang
+import io.frontierlabs.namaz.core.PrintedPages
 import io.frontierlabs.namaz.core.QuranReading
 import org.json.JSONObject
 import java.io.File
@@ -72,7 +73,9 @@ internal class Library private constructor(private val db: SQLiteDatabase, priva
     val chapters = rows("SELECT * FROM surah ORDER BY id") {
         Surah(getInt(0),getString(1),getString(2),getInt(3),getInt(4),getString(5))
     }
+    /** The Madinah Mushaf's Paras. A reader of the IndoPak script uses those in [print] instead. */
     val paras = rows("SELECT min(id) FROM verse GROUP BY juz ORDER BY juz") { getInt(0) }
+    val print = context.assets.open(PrintedPages.ASSET).bufferedReader(Charsets.UTF_8).useLines { PrintedPages.read(it) }
     val counts = rows("SELECT book,count(*) FROM hadith GROUP BY book") { getString(0) to getInt(1) }.toMap()
     fun chapter(id: Int) = chapters.last { it.start <= id }
     fun ref(id: Int) = chapter(id).let { "${it.id}:${id-it.start+1}" }

@@ -1,5 +1,6 @@
 package io.frontierlabs.namaz
 
+import android.graphics.Paint
 import android.os.SystemClock
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,7 +14,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -24,6 +29,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
@@ -34,7 +40,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.frontierlabs.namaz.core.FullRecitation
-import io.frontierlabs.namaz.core.ParahPages
+import io.frontierlabs.namaz.core.PrintedPages
 import io.frontierlabs.namaz.core.QuranReading
 import io.frontierlabs.namaz.core.Take
 import kotlinx.coroutines.*
@@ -49,11 +55,21 @@ private const val LARGEST=52
 /** Below this, waqf signs start to touch the line above. */
 private const val PAGE_LEADING=2.1f
 private val PAGE_PAD=8.dp
+/** The same for a page with the lines of its print, where sizes are those of the IndoPak font itself. */
+private const val LINE_LEADING=1.85f
+private const val WIDEST_LEADING=2.9f
+/** The last line of a surah is spread to the full width only if it is at least this full. Otherwise it is centred. */
+private const val FULL_LINE=.8f
 
-private data class PageAyah(val id:Int, val surah:Int, val ayah:Int, val page:QuranReading.Printed)
+/** A printed page, or the part of it inside the Para. [rows] are its lines, when the app knows them. */
+private class Sheet(val number:Int, val ayahs:List<PrintedPages.Ayah>, val rows:List<PrintedPages.Row>?) {
+    val first get()=ayahs.first().id
+    val last get()=ayahs.last().id
+    operator fun contains(id:Int)=id in first..last
+}
 
 /** The ayahs of one surah on one page. */
-private class Stretch(val surah:Surah, val ayahs:List<PageAyah>) {
+private class Stretch(val surah:Surah, val ayahs:List<PrintedPages.Ayah>) {
     val opens=ayahs.first().ayah==1
     val closes=ayahs.last().ayah==surah.count
 }
@@ -62,24 +78,24 @@ private class Stretch(val surah:Surah, val ayahs:List<PageAyah>) {
 private data class Clip(val ref:AudioRef, val ayah:Int, val counts:Boolean)
 
 /**
- * A Para as fifteen pages of running ayahs, turned right to left like a printed Quran.
+ * A Para as the pages of a printed Quran, turned from right to left. The IndoPak script has the lines of its print too.
  * [chosen] tells an ayah the reader opened from one where turning back a Para happens to arrive.
  */
 @Composable
 internal fun Shelf.ParahReader(initial:Int, chosen:Boolean, onPara:(Int)->Unit) {
-    val passage=remember(initial) { QuranReading.passage(db.paras,initial) }
-    var pages by remember { mutableStateOf<List<List<PageAyah>>>(emptyList()) }
+    val passage=remember(initial) { QuranReading.passage(paras,initial) }
+    var pages by remember { mutableStateOf<List<Sheet>>(emptyList()) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(passage,indoPak,attempt) {
         failed=false
         try {
             pages=withContext(Dispatchers.IO) {
-                val verses=db.verses(passage.start,passage.end,0,indoPak)
-                val ayahs=verses.map { PageAyah(it.id,it.surah,it.ayah,it.page) }
-                // Divided by the Madinah text for both scripts, so an ayah stays on its page when the script changes.
-                val starts=ParahPages.starts(verses.map { ParahPages.weight(it.ayah,QuranReading.madinah(it.surah,it.ayah,it.ar).text) })
-                starts.mapIndexed { i,start -> ayahs.subList(start,starts.getOrElse(i+1) { ayahs.size }) }
+                val ayahs=db.verses(passage.start,passage.end,0,indoPak).map { PrintedPages.Ayah(it.id,it.surah,it.ayah,it.page) }
+                db.print.pages(passage.start,passage.end,indoPak).map { page ->
+                    val own=ayahs.subList(passage.indexOf(page.start),passage.indexOf(page.end)+1)
+                    Sheet(page.number,own,page.lines?.let { PrintedPages.rows(own,it) })
+                }
             }
         } catch(e:CancellationException) { throw e } catch(_:Exception) { failed=true }
     }
@@ -93,19 +109,19 @@ internal fun Shelf.ParahReader(initial:Int, chosen:Boolean, onPara:(Int)->Unit) 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAyah>>, initial:Int, chosen:Boolean, onPara:(Int)->Unit) {
+private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<Sheet>, initial:Int, chosen:Boolean, onPara:(Int)->Unit) {
     val context=LocalContext.current.applicationContext
     val scope=rememberCoroutineScope()
     val view=LocalView.current
     val direction=LocalLayoutDirection.current
     val qari=reciter
     val title=l("Para","پارہ")+" "+passage.number
-    fun pageOf(id:Int)=pages.indexOfLast { it.first().id<=id }.coerceAtLeast(0)
+    fun pageOf(id:Int)=pages.indexOfLast { it.first<=id }.coerceAtLeast(0)
     val pager=rememberPagerState(initialPage=pageOf(initial)) { pages.size }
     val page=pager.currentPage
     // Zero means no ayah is chosen: reading and reciting start at the top of the page.
     var picked by rememberSaveable {
-        mutableIntStateOf(if(!chosen || pages[pageOf(initial)].first().id==initial) 0 else initial)
+        mutableIntStateOf(if(!chosen || pages[pageOf(initial)].first==initial) 0 else initial)
     }
     var unmarked by rememberSaveable { mutableStateOf(unreadIn(passage)) }
     // Normally the full recordings play, without a break between ayahs. Single ayahs stand in when they can't.
@@ -128,7 +144,7 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
         place={
             // A reader who has turned away from the reciter's page stays where they are, as when they tap Stop.
             val shown=pager.targetPage
-            reciting()?.takeIf { pageOf(it)==shown } ?: if(picked>0) picked else pages[shown].first().id
+            reciting()?.takeIf { pageOf(it)==shown } ?: if(picked>0) picked else pages[shown].first
         }
         leftUnread=unread
     }
@@ -140,7 +156,7 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
     fun turned(from:Int) {
         // While reciting, each finished ayah is recorded instead.
         if(reciting()==null && SystemClock.elapsedRealtime()-openedAt>=READ_MS)
-            record(pages[from].map { it.id }.filter { it !in unmarked })
+            record((pages[from].first..pages[from].last).filter { it !in unmarked })
     }
     fun silence() {
         takes=emptyList()
@@ -153,7 +169,7 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
         silence()
     }
     fun reciteAyahs(from:Int) {
-        queue=pages.flatten().filter { it.id>=from }.flatMap {
+        queue=pages.flatMap { it.ayahs }.filter { it.id>=from }.flatMap {
             val own=Clip(AudioRef(it.surah,it.ayah),it.id,true)
             // Recordings leave out the Bismillah that opens a surah, so play Al-Faatiha's first ayah there.
             if(it.page.bismillah!=null) listOf(Clip(AudioRef(1,1),it.id,false),own) else listOf(own)
@@ -186,8 +202,8 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
             if(now==last+1) turned(last)
             last=now
             openedAt=SystemClock.elapsedRealtime()
-            if(pages[now].none { it.id==picked }) picked=0
-            if(reciting()==null) set("reading",if(picked>0) picked else pages[now].first().id)
+            if(picked !in pages[now]) picked=0
+            if(reciting()==null) set("reading",if(picked>0) picked else pages[now].first)
         }
     }
     DisposableEffect(playing!=null) {
@@ -231,7 +247,7 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            val target=playing ?: if(picked>0) picked else pages[page].first().id
+            val target=playing ?: if(picked>0) picked else pages[page].first
             TextButton(modifier=Modifier.weight(1f),onClick={ if(playing!=null) stop() else recite(target) },
                 contentPadding=PaddingValues(horizontal=4.dp)) {
                 Glyph(if(playing!=null) R.drawable.ic_stop else R.drawable.ic_play,19)
@@ -262,8 +278,9 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     Panel(Modifier.fillMaxSize(),stroke=GOLD.copy(alpha=.55f),shape=R12) {
                         Row(Modifier.fillMaxWidth().padding(start=12.dp,end=12.dp,top=5.dp)) {
-                            Text(title,fontSize=11.sp,color=MUTED)
-                            Text(pages[index].map { it.surah }.distinct().joinToString(" · ") { id ->
+                            // The number in print helps to find the same page in a printed copy.
+                            Text(title+l(" · page ${pages[index].number} in print"," · مطبوعہ صفحہ ${pages[index].number}"),fontSize=11.sp,color=MUTED)
+                            Text(pages[index].ayahs.map { it.surah }.distinct().joinToString(" · ") { id ->
                                 db.chapters[id-1].let { if(lang.rtl) it.ar else it.name }
                             },Modifier.weight(1f).padding(start=12.dp),fontSize=11.sp,color=MUTED,textAlign=TextAlign.End,
                                 maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -271,13 +288,13 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
                         ParahPage(pages[index],playing ?: picked,playing!=null) { id ->
                             if(playing!=null) silence()
                             picked=if(picked==id && playing==null) 0 else id
-                            set("reading",if(picked>0) picked else pages[index].first().id)
+                            set("reading",if(picked>0) picked else pages[index].first)
                         }
                     }
                 }
             }
         }
-        val targets=if(picked>0) listOf(picked) else pages[page].map { it.id }
+        val targets=if(picked>0) listOf(picked) else (pages[page].first..pages[page].last).toList()
         val read=targets.all { get("read.$it")==1 }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -300,10 +317,10 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
                     }
                     DropdownMenu(expanded=menu,onDismissRequest={menu=false},containerColor=CARD,shape=R16,
                         modifier=Modifier.heightIn(max=390.dp)) {
-                        pages.forEachIndexed { i,ayahs ->
-                            val done=ayahs.all { get("read.${it.id}")==1 }
+                        pages.forEachIndexed { i,sheet ->
+                            val done=(sheet.first..sheet.last).all { get("read.$it")==1 }
                             DropdownMenuItem(text={
-                                Text("${i+1}  ·  ${db.ref(ayahs.first().id)} – ${db.ref(ayahs.last().id)}",
+                                Text("${i+1}  ·  ${db.ref(sheet.first)} – ${db.ref(sheet.last)}",
                                     fontSize=14.sp,fontFamily=Sans,color=if(i==page) GREEN else LocalContentColor.current)
                             },trailingIcon={ if(done) Glyph(R.drawable.ic_check,16,GREEN,l("Read","پڑھ لیا")) },
                                 onClick={menu=false; scope.launch { pager.scrollToPage(i) }})
@@ -331,7 +348,7 @@ private fun Shelf.ParahBook(passage:QuranReading.Passage, pages:List<List<PageAy
     if(offlineAudio) OfflineAudioDialog(passage.start,passage.end,title,full=true) { offlineAudio=false }
 }
 
-private fun printed(ayahs:List<PageAyah>, lit:Int, number:Color, glow:Color)=buildAnnotatedString {
+private fun printed(ayahs:List<PrintedPages.Ayah>, lit:Int, number:Color, glow:Color)=buildAnnotatedString {
     ayahs.forEachIndexed { i,ayah ->
         if(i>0) append(' ')
         pushStringAnnotation("ayah",ayah.id.toString())
@@ -357,9 +374,121 @@ private fun TextLayoutResult.ayahAt(tap:Offset):Int? {
 }
 
 @Composable
-private fun Shelf.ParahPage(page:List<PageAyah>, lit:Int, reciting:Boolean, onPick:(Int)->Unit) {
+private fun Shelf.ParahPage(page:Sheet, lit:Int, reciting:Boolean, onPick:(Int)->Unit) {
+    if(page.rows!=null && !largePages) LinedPage(page.rows,lit,reciting,onPick)
+    else RunningPage(page,lit,reciting,onPick)
+}
+
+/** One word of a line, or a whole Bismillah, with its place on the page in pixels. */
+private class Placed(val word:PrintedPages.Word, val left:Float, val right:Float)
+private class PlacedRow(val title:Int, val words:List<Placed>, val closes:Boolean)
+private class LinedLayout(val size:Float, val pitch:Float, val width:Float, val rows:List<PlacedRow>)
+
+/** Spreads the words of each line over the full width, so lines begin and end where they do in print. */
+private fun Shelf.layOut(rows:List<PrintedPages.Row>, paint:Paint, width:Float, room:Float, smallest:Float, largest:Float):LinedLayout {
+    // Measure at one size. Everything else follows from it.
+    paint.textSize=100f
+    val space=paint.measureText(" ")/100
+    fun em(text:String)=paint.measureText(text)/100
+    val lines=rows.map { row -> when(row) {
+        is PrintedPages.Row.Title -> emptyList()
+        is PrintedPages.Row.Bismillah -> listOf(PrintedPages.Word(0,row.text) to em(row.text))
+        is PrintedPages.Row.Line -> row.words.map { it to em(it.text) }
+    } }
+    fun natural(line:List<Pair<PrintedPages.Word,Float>>)=line.sumOf { it.second.toDouble() }.toFloat()+space*(line.size-1)
+    val fullest=lines.maxOf(::natural)
+    // A screen that is too short for the whole page scrolls it instead of shrinking the text any further.
+    val size=minOf(width/fullest,largest,maxOf(room/(rows.size*LINE_LEADING),smallest))
+    val column=fullest*size
+    val placed=rows.mapIndexed { i,row ->
+        val line=lines[i]
+        val own=if(line.isEmpty()) 0f else natural(line)*size
+        val closes=row is PrintedPages.Row.Line && row.words.last().let { it.number && db.chapter(it.ayah).let { c -> it.ayah==c.start+c.count-1 } }
+        val spread=row is PrintedPages.Row.Line && line.size>1 && (!closes || own>=column*FULL_LINE)
+        val gap=space*size+if(spread) (column-own)/(line.size-1) else 0f
+        var right=if(spread) column else (column+own)/2
+        PlacedRow((row as? PrintedPages.Row.Title)?.surah ?: 0,line.map { (word,w) ->
+            Placed(word,right-w*size,right).also { right-=w*size+gap }
+        },closes)
+    }
+    return LinedLayout(size,(room/rows.size).coerceIn(size*LINE_LEADING,size*WIDEST_LEADING),column,placed)
+}
+
+/** A page with the lines of its print. Nothing wraps: the text takes the size at which the fullest line fits. */
+@Composable
+private fun Shelf.LinedPage(rows:List<PrintedPages.Row>, lit:Int, reciting:Boolean, onPick:(Int)->Unit) {
+    val context=LocalContext.current
+    val density=LocalDensity.current
+    val paint=remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface=context.resources.getFont(R.font.kfgqpc_nastaleeq) } }
+    val ink=INK
+    val number=GOLD
+    val glow=GREEN.copy(alpha=.28f)
+    val rule=FAINT
+    val end=GOLD_DIM
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=10.dp)) {
+        val width=constraints.maxWidth
+        val room=constraints.maxHeight
+        val page=remember(rows,width,room,density) { with(density) {
+            layOut(rows,paint,width.toFloat(),room-(PAGE_PAD*2).toPx(),(SMALLEST/2f).sp.toPx(),(LARGEST/2f).sp.toPx())
+        } }
+        val scroll=rememberScrollState()
+        val pick by rememberUpdatedState(onPick)
+        val reading=remember(rows) { rows.joinToString(" ") { row -> when(row) {
+            is PrintedPages.Row.Title -> ""
+            is PrintedPages.Row.Bismillah -> row.text
+            is PrintedPages.Row.Line -> row.words.joinToString(" ") { it.text }
+        } }.trim() }
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical=PAGE_PAD),
+            verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+            with(density) {
+                Box(Modifier.width(page.width.toDp()).height((page.pitch*rows.size).toDp())) {
+                    Canvas(Modifier.fillMaxSize().semantics { text=AnnotatedString(reading) }.pointerInput(page) {
+                        detectTapGestures { tap ->
+                            val words=page.rows.getOrNull((tap.y/page.pitch).toInt())?.words.orEmpty().filter { it.word.ayah>0 }
+                            words.minByOrNull { maxOf(it.left-tap.x,tap.x-it.right) }?.let { pick(it.word.ayah) }
+                        }
+                    }) {
+                        // All highlights come first. Drawn with its own line, one would cover the signs that hang from the line above.
+                        page.rows.forEachIndexed { i,row ->
+                            val own=row.words.filter { lit>0 && it.word.ayah==lit }
+                            if(own.isNotEmpty()) drawRect(glow,Offset(own.last().left,i*page.pitch),Size(own.first().right-own.last().left,page.pitch))
+                        }
+                        for(i in 1 until page.rows.size) drawLine(if(page.rows[i-1].closes) end else rule,
+                            Offset(0f,i*page.pitch),Offset(size.width,i*page.pitch),1.dp.toPx())
+                        paint.textSize=page.size
+                        val metrics=paint.fontMetrics
+                        // The writing, with the signs above and below it, sits in the middle of its line.
+                        val baseline=page.pitch/2-(metrics.ascent+metrics.descent)/2
+                        drawIntoCanvas { canvas ->
+                            page.rows.forEachIndexed { i,row -> row.words.forEach {
+                                paint.color=(if(it.word.number) number else ink).toArgb()
+                                canvas.nativeCanvas.drawText(it.word.text,it.left,i*page.pitch+baseline,paint)
+                            } }
+                        }
+                    }
+                    page.rows.forEachIndexed { i,row ->
+                        if(row.title>0) Box(Modifier.offset(y=(page.pitch*i).toDp()).height(page.pitch.toDp()),contentAlignment=Alignment.Center) {
+                            SurahBanner(db.chapters[row.title-1],minOf(page.pitch.toDp()-4.dp,BANNER))
+                        }
+                    }
+                }
+            }
+        }
+        // Follow the reciter down a page that is taller than the screen.
+        LaunchedEffect(lit,reciting,page) {
+            val row=page.rows.indexOfFirst { r -> r.words.any { lit>0 && it.word.ayah==lit } }
+            if(row<0 || !reciting || scroll.maxValue==0) return@LaunchedEffect
+            val y=row*page.pitch
+            if(y<scroll.value || y>scroll.value+room*.6f) scroll.animateScrollTo(y.toInt())
+        }
+    }
+}
+
+/** A page whose lines break where they fit. It shows the larger text and the Madinah script. */
+@Composable
+private fun Shelf.RunningPage(page:Sheet, lit:Int, reciting:Boolean, onPick:(Int)->Unit) {
     val stretches=remember(page) {
-        page.groupBy { it.surah }.map { (surah,ayahs) -> Stretch(db.chapters[surah-1],ayahs) }
+        page.ayahs.groupBy { it.surah }.map { (surah,ayahs) -> Stretch(db.chapters[surah-1],ayahs) }
     }
     val ink=INK
     val number=GOLD

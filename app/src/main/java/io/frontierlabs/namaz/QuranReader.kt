@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.frontierlabs.namaz.core.Lang
@@ -69,13 +70,13 @@ internal fun AnnotatedString.Builder.ayahEnd(page:QuranReading.Printed, color:Co
     withStyle(SpanStyle(color=color)) { append(page.end) }
 }
 
-/** Opens a surah inside a Para. Fixed heights let the 15-page view measure its pages. */
+/** Opens a surah inside a Para. Fixed heights let the page view measure its pages. */
 internal val BANNER=40.dp
 internal val SURAH_END=28.dp
 
 @Composable
-internal fun Shelf.SurahBanner(c:Surah) {
-    Row(Modifier.fillMaxWidth().height(BANNER).background(ACTIVE,R12).border(1.dp,GOLD_DIM,R12).padding(horizontal=12.dp),
+internal fun Shelf.SurahBanner(c:Surah, height:Dp=BANNER) {
+    Row(Modifier.fillMaxWidth().height(height).background(ACTIVE,R12).border(1.dp,GOLD_DIM,R12).padding(horizontal=12.dp),
         verticalAlignment=Alignment.CenterVertically) {
         Text(l("${c.id}. ${c.name}",c.id.toString()),Modifier.weight(1f),fontSize=12.sp,color=MUTED,maxLines=1)
         Text((if(lang.rtl) "سورۃ " else "سورة ")+c.ar,fontFamily=Urdu,fontSize=17.sp,fontWeight=FontWeight.Bold,color=GOLD,maxLines=1)
@@ -127,7 +128,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
     val cursor=if (study) "study" else "reading"
     val safeInitial=initial.coerceIn(1,QuranReading.LAST)
     val passage=remember(para,safeInitial) {
-        QuranReading.passage(if(para) db.paras else db.chapters.map { it.start },safeInitial)
+        QuranReading.passage(if(para) paras else db.chapters.map { it.start },safeInitial)
     }
     val chapter=db.chapter(passage.start)
     val title=if(para) l("Para","پارہ")+" "+passage.number else chapter.title(lang)
@@ -399,7 +400,7 @@ internal fun Shelf.Reader(page:String, initial:Int, onNext:(Int)->Unit) {
                         }
                         if(para) Text((if(lang.rtl) surah.ar else surah.name)+"  ",fontSize=12.sp,color=MUTED)
                         Text(v.ref,color=GREEN,fontWeight=FontWeight.Bold,fontFamily=Sans)
-                        Text(if(para) "" else "  ·  "+l("Para ","پارہ ")+v.juz,color=MUTED,fontSize=12.sp,modifier=Modifier.weight(1f))
+                        Text(if(para) "" else "  ·  "+l("Para ","پارہ ")+paraOf(v.id),color=MUTED,fontSize=12.sp,modifier=Modifier.weight(1f))
                         TextButton(onClick={ if(playback==v && QuranReading.isRecitation(voice)) playback=null else start(v,qari.id,false) }) {
                             val reciting=playback==v && QuranReading.isRecitation(voice)
                             Glyph(if(reciting) R.drawable.ic_stop else R.drawable.ic_play,20,GREEN,

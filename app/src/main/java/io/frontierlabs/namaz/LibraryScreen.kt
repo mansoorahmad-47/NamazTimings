@@ -79,7 +79,10 @@ internal class Shelf(val db: Library, val prefs: SharedPreferences, val lang: La
     var indoPak:Boolean
         get()=indoPakState
         set(value) { indoPakState=value; prefs.edit().putBoolean("quranIndoPak",value).apply() }
-    /** Whether Quran reading resumes in the 15-page view. */
+    /** First ayah of each Para. IndoPak prints start seven of them at another ayah than the Madinah Mushaf. */
+    val paras get()=if(indoPak) db.print.paras else db.paras
+    fun paraOf(ayah:Int)=QuranReading.passage(paras,ayah).number
+    /** Whether Quran reading resumes in the page view. */
     var pageView:Boolean
         get()=pageViewState
         set(value) { pageViewState=value; prefs.edit().putBoolean("quranPages",value).apply() }
@@ -232,7 +235,7 @@ internal fun LibraryScreen(prefs: SharedPreferences, lang: Lang, quran: Boolean,
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min=62.dp),verticalAlignment=Alignment.CenterVertically) {
             if (stack.size>1) IconButton(onClick=::back) { Glyph(R.drawable.ic_left,20,GREEN,s.close) }
-            if(page=="readpara" || page=="pages") ViewMenu(listOf(lang.l("Normal para","عام انداز"),lang.l("15 pages","15 صفحات")),
+            if(page=="readpara" || page=="pages") ViewMenu(listOf(lang.l("Normal para","عام انداز"),lang.l("Pages","صفحات")),
                 if(page=="pages") 1 else 0,lang.l("Change view","انداز بدلیں"),Modifier.weight(1f)) {
                 // Leaving a view stops its recitation: the two play different recordings.
                 swap((if(it==1) "pages:" else "readpara:")+shelf.place())
@@ -250,12 +253,14 @@ internal fun LibraryScreen(prefs: SharedPreferences, lang: Lang, quran: Boolean,
                         // Keep the reader route on the stack. Each selected passage has an
                         // entirely new composition, list state, audio and commentary state.
                         var current by rememberSaveable(route) { mutableIntStateOf(id) }
-                        key(current) { Reader(page,current) { next -> current=next } }
+                        val script=if(page.endsWith("para")) scriptChanges(route,if(page=="studypara") "study" else "reading") { current=it } else 0
+                        key(current,script) { Reader(page,current) { next -> current=next } }
                     }
                     "pages" -> {
                         var current by rememberSaveable(route) { mutableIntStateOf(id) }
                         var chosen by rememberSaveable(route) { mutableStateOf(true) }
-                        key(current) { ParahReader(current,chosen) { next -> chosen=false; current=next } }
+                        val script=scriptChanges(route,"reading") { chosen=true; current=it }
+                        key(current,script) { ParahReader(current,chosen) { next -> chosen=false; current=next } }
                     }
                     "settings" -> ReadingSettings(onBackup,::go)
                     "search" -> Search(::go)
@@ -309,7 +314,7 @@ internal fun ChoiceRow(options: List<String>, selected: Int, onSelect: (Int)->Un
 @Composable
 private fun Shelf.QuranHome(go: (String)->Unit) {
     var studying by rememberSaveable { mutableStateOf(false) }
-    // Surahs, Paras, or Paras laid out as 15 pages. Pages hold only the Arabic, so there is nothing to study.
+    // Surahs, Paras, or Paras as the pages of a printed Quran. Pages hold only the Arabic, so there is nothing to study.
     var layout by rememberSaveable { mutableIntStateOf(0) }
     val juz=layout>0
     val paged=layout==2
@@ -334,7 +339,7 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
                 val asPages=!learn && mode && pageView
                 val resume=if(asPages) "pages" else (if(learn) "study" else "read") + if(mode) "para" else ""
                 val color=if(learn) GOLD else GREEN
-                val passage=if(mode) l("Para ","پارہ ")+QuranReading.passage(db.paras,cursor).number
+                val passage=if(mode) l("Para ","پارہ ")+paraOf(cursor)
                     else if(lang.rtl) db.chapter(cursor).ar else db.chapter(cursor).name
                 Panel(Modifier.fillMaxWidth().padding(bottom=9.dp)) {
                     Column(Modifier.fillMaxWidth().clickable {go("$resume:$cursor")}.padding(horizontal=15.dp,vertical=12.dp)) {
@@ -346,7 +351,7 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
                         }
                         Row(Modifier.padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
                             Text((if(done>0 || cursor>1) l("Resume","جاری رکھیں") else l("Start","شروع کریں"))+
-                                " · "+passage+"  "+db.ref(cursor)+if(asPages) l("  · 15 pages","  · 15 صفحات") else "",Modifier.weight(1f),fontSize=13.sp,color=color)
+                                " · "+passage+"  "+db.ref(cursor)+if(asPages) l("  · Pages","  · صفحات") else "",Modifier.weight(1f),fontSize=13.sp,color=color)
                             Text("$done / 6,236",color=MUTED,fontSize=12.sp,fontFamily=Sans)
                         }
                         Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(FAINT)) {
@@ -363,7 +368,7 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    ChoiceRow(listOf(l("Surahs","سورتیں"), l("Paras","پارے"), l("15 pages","15 صفحات")),layout) {
+                    ChoiceRow(listOf(l("Surahs","سورتیں"), l("Paras","پارے"), l("Pages","صفحات")),layout) {
                         if(juz!=(it>0)) query=""
                         layout=it
                     }
@@ -375,8 +380,10 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
                     }
                 }
             }
-            if(paged) Text(l("Each para as 15 pages of running ayahs, like a printed Quran. Recitation continues through the whole para.",
-                "ہر پارہ چھپے ہوئے قرآن کی طرح مسلسل آیات کے 15 صفحات میں۔ تلاوت پورے پارے میں جاری رہتی ہے۔"),
+            if(paged) Text(if(indoPak) l("The pages of the printed 15-line IndoPak Quran, line by line. Recitation continues through the whole para.",
+                "چھپے ہوئے 15 سطری قرآن کے صفحات، سطر بہ سطر۔ تلاوت پورے پارے میں جاری رہتی ہے۔")
+                else l("Each page holds the same ayahs as in the printed Madinah Mushaf. Recitation continues through the whole para.",
+                "ہر صفحے پر وہی آیات ہیں جو چھپے ہوئے مدنی مصحف میں ہیں۔ تلاوت پورے پارے میں جاری رہتی ہے۔"),
                 Modifier.padding(top=8.dp),fontSize=12.sp,color=MUTED)
             OutlinedTextField(query,{query=it.take(72)},singleLine=true,modifier=Modifier.fillMaxWidth().padding(vertical=10.dp),
                 shape=R16, leadingIcon={Glyph(R.drawable.ic_search,19,MUTED)},
@@ -385,7 +392,7 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
         }
         val exact=Deen.verseRef(query)?.let {db.findVerse(it.first,it.second)}
         val term=passageName(query)
-        val starts=if(juz) db.paras else db.chapters.map { it.start }
+        val starts=if(juz) paras else db.chapters.map { it.start }
         val filtered=starts.indices.filter { i ->
             val end=(starts.getOrNull(i+1) ?: 6237)-1
             when {
@@ -407,8 +414,8 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
             val count=end-start+1
             val range=if(exact!=null) db.ref(exact) else if(juz) db.ref(start)+" – "+db.ref(end)
                 else {
-                    val firstPara=db.paras.indexOfLast { it<=start }+1
-                    val lastPara=db.paras.indexOfLast { it<=end }+1
+                    val firstPara=paraOf(start)
+                    val lastPara=paraOf(end)
                     if(firstPara==lastPara) l("Para ","پارہ ")+firstPara
                     else l("Paras ","پارے ")+"$firstPara–$lastPara"
                 }
@@ -438,10 +445,26 @@ private fun Shelf.QuranHome(go: (String)->Unit) {
     }
 }
 
+/**
+ * Counts how often the script changed while [route] was open. The two scripts follow different prints, so an open
+ * Para can begin and turn its pages at other ayahs. [open] gets the ayah last read, to open it again there.
+ */
+@Composable
+private fun Shelf.scriptChanges(route:String, cursor:String, open:(Int)->Unit):Int {
+    var shown by rememberSaveable(route) { mutableStateOf(indoPak) }
+    var changes by rememberSaveable(route) { mutableIntStateOf(0) }
+    if(shown!=indoPak) {
+        shown=indoPak
+        changes++
+        open(get(cursor,1))
+    }
+    return changes
+}
+
 private fun passageName(s:String)=Deen.fold(s).replace(Regex("[^\\p{L}0-9]"),"")
     .replace(Regex("([aeiou])\\1"),"$1").replace("ah$".toRegex(),"a")
 
-/** Stands in for the title of an open Para: ayah by ayah, or as 15 pages. One line, so pages keep their height. */
+/** Stands in for the title of an open Para: ayah by ayah, or as pages. One line, so pages keep their height. */
 @Composable
 private fun ViewMenu(views:List<String>, current:Int, action:String, modifier:Modifier, select:(Int)->Unit) {
     var expanded by remember {mutableStateOf(false)}
@@ -479,7 +502,7 @@ private fun ChoiceMenu(expanded:Boolean, options:List<String>, current:Int, clos
     DropdownMenu(expanded=expanded,onDismissRequest=close,containerColor=CARD,shape=R16,
         modifier=Modifier.widthIn(min=156.dp,max=340.dp).heightIn(max=390.dp)) {
         options.forEachIndexed { i,text ->
-            // A popup lays text out left to right, which would move the number in Urdu's "15 pages" to the wrong end.
+            // A popup lays text out left to right, which would move a number in an Urdu choice to the wrong end.
             DropdownMenuItem(text={Text(text,fontSize=14.sp,color=if(current==i) GREEN else LocalContentColor.current,
                 style=LocalTextStyle.current.copy(textDirection=TextDirection.Content))},
                 leadingIcon={if(current==i) Glyph(R.drawable.ic_check,18,GREEN) else Spacer(Modifier.size(18.dp))},
@@ -559,6 +582,7 @@ private fun Shelf.Sources() {
         listOf(
             "Tanzil Project · Uthmani 1.1" to "https://tanzil.net/",
             "King Fahd Quran Complex · IndoPak text and font" to "https://qurancomplex.gov.sa/",
+            "QUL · Page layout of the 15-line IndoPak Quran (CC BY 4.0)" to "https://qul.tarteel.ai/",
             "IndoPak word spacing · Quran.com" to "https://quran.com/",
             "Tanzil · Jalandhry & Saheeh International (non-commercial)" to "https://tanzil.net/trans/",
             "Quran JSON · CC BY-SA 4.0 · Kanzul Iman, Mahmud ul Hasan, Pickthall, Yusuf Ali" to "https://quran-json.risanb.com/",
