@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 22,
-  "latestVersionName": "2.7.0",
+  "latestVersionCode": 23,
+  "latestVersionName": "2.8.0",
   "minSupportedVersionCode": 0,
-  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.7.0/NamazTimings.apk",
-  "notes": "Read each para as the pages of the printed 15-line IndoPak Quran, line by line. In the IndoPak script, seven paras now start where IndoPak prints start them. Your progress is kept."
+  "downloadUrl": "https://github.com/mansoorahmad-47/NamazTimings/releases/download/v2.8.0/NamazTimings.apk",
+  "notes": "Drag the new scrollbar to reach any ayah quickly, with its number shown as you go. Choose the ayah to start from, and change between surah, para and pages from the top of the screen."
 }
